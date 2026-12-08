@@ -83,3 +83,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+
+  # Copies of the installers under names without the version, so the
+  # README's buttons can link straight to
+  # releases/latest/download/<name> and the download starts at once.
+  download-links:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload the installers under fixed names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${TAG#v}"
+          mkdir dl && cd dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            -p "voiddrop-$v-arm64.dmg" \
+            -p "voiddrop-setup-$v-amd64.exe" \
+            -p "voiddrop-$v-linux-amd64.tar.gz"
+          mv "voiddrop-$v-arm64.dmg" VoidDrop-macOS.dmg
+          mv "voiddrop-setup-$v-amd64.exe" VoidDrop-Windows-Setup.exe
+          mv "voiddrop-$v-linux-amd64.tar.gz" VoidDrop-Linux.tar.gz
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            VoidDrop-macOS.dmg VoidDrop-Windows-Setup.exe VoidDrop-Linux.tar.gz

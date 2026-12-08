@@ -57,6 +57,15 @@ from the last 3 versions, which apps download instead of the whole archive.
 It needs the published releases to be downloadable when it builds; nothing
 to set up.
 
+## Download links
+
+After the builds, the `download-links` job uploads copies of the three
+installers under names without the version: `VoidDrop-macOS.dmg`,
+`VoidDrop-Windows-Setup.exe` and `VoidDrop-Linux.tar.gz`. The README's
+buttons link to `releases/latest/download/<name>`, so clicking one starts
+the download. Keep these names, or change the README with them. The
+updater doesn't use these copies, and `SHA256SUMS` doesn't list them.
+
 ## Platforms
 
 The workflow builds three, each on its own runner, one after the other

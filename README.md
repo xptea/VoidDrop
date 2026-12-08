@@ -9,11 +9,11 @@
 VoidDrop sends files, folders, images and text between your own computers. Pick a computer, drop or paste what you want to send, and press Send. It goes straight to the other computer over [Tailscale](https://tailscale.com), with no cloud, no account and no pairing codes.
 
 <p align="center">
-  <a href="https://github.com/xptea/voiddrop/releases/latest"><img src=".github/assets/download-macos.svg" alt="Download for macOS (Apple silicon)" height="60"></a>
+  <a href="https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-macOS.dmg"><img src=".github/assets/download-macos.svg" alt="Download for macOS (Apple silicon)" height="60"></a>
   &nbsp;
-  <a href="https://github.com/xptea/voiddrop/releases/latest"><img src=".github/assets/download-windows.svg" alt="Download for Windows (64-bit)" height="60"></a>
+  <a href="https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Windows-Setup.exe"><img src=".github/assets/download-windows.svg" alt="Download for Windows (64-bit)" height="60"></a>
   &nbsp;
-  <a href="#install"><img src=".github/assets/download-linux.svg" alt="Install on Linux (64-bit)" height="60"></a>
+  <a href="https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Linux.tar.gz"><img src=".github/assets/download-linux.svg" alt="Download for Linux (64-bit)" height="60"></a>
 </p>
 
 <p align="center"><sub>Needs <a href="https://tailscale.com/download">Tailscale</a> on each computer. VoidDrop keeps itself up to date.</sub></p>
@@ -50,9 +50,9 @@ VoidDrop is built with [MyGo](https://github.com/egoist/mygo), a native UI toolk
 
 Download VoidDrop from the [latest release](https://github.com/xptea/voiddrop/releases/latest):
 
-- **macOS** (Apple silicon): the `.dmg`
-- **Windows** (64-bit): the `-setup-` installer
-- **Linux** (64-bit): run
+- **macOS** (Apple silicon): [VoidDrop-macOS.dmg](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-macOS.dmg)
+- **Windows** (64-bit): [VoidDrop-Windows-Setup.exe](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Windows-Setup.exe)
+- **Linux** (64-bit): [VoidDrop-Linux.tar.gz](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Linux.tar.gz), or install it with its menu entry by running
 
   ```bash
   curl -fsSL https://github.com/xptea/voiddrop/releases/latest/download/install.sh | sh
