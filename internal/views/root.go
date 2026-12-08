@@ -22,6 +22,12 @@ func Root(st *app.State) func() {
 		// Whether Tailscale is there, as the window opens.
 		ui.Current().Post(st.ReadNet)
 		ui.Shortcut(ui.Cmd, ui.KeyV, st.Paste)
+		ui.Shortcut(0, ui.KeyEnter, func() {
+			if st.SettingsOpen.Peek() || st.Picker.Open.Peek() || st.ViewerOpen.Peek() || st.AskOpen.Peek() {
+				return
+			}
+			st.Send()
+		})
 		if st.DemoAsk != nil {
 			ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyA, st.DemoAsk)
 		}

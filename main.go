@@ -86,6 +86,7 @@ func main() {
 			system.StartReceiver(st, system.StartClipStage(), prefs.OtherDevices)
 			system.StartPeers(st)
 		}
+		hidden := st.HasTray && mygo.App.WasOpenedAtLogin() && !prefs.OpenWindowAtLogin
 		st.Win = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "VoidDrop",
 			Width:     640,
@@ -104,7 +105,7 @@ func main() {
 			// The window shows the interface MyGo draws, not a web page.
 			Content: ui.View(views.Root(st)),
 			// Started at login, it waits in the tray unless asked to show.
-			Hidden: st.HasTray && mygo.App.WasOpenedAtLogin() && !prefs.OpenWindowAtLogin,
+			Hidden: hidden,
 		})
 		st.Win.OnClose(func(e *mygo.CloseEvent) {
 			if st.HasTray && !quitting {
@@ -113,6 +114,20 @@ func main() {
 			}
 		})
 		if runtime.GOOS == "darwin" {
+			// Keep VoidDrop out of the Dock while its window is closed in the
+			// menu bar tray, and restore the Dock icon when the window opens.
+			if hidden {
+				mygo.App.Dock.Hide()
+			}
+			st.Win.OnHide(func() {
+				if st.HasTray {
+					mygo.App.Dock.Hide()
+				}
+			})
+			st.Win.OnShow(func() {
+				mygo.App.Dock.Show()
+				st.Win.Focus()
+			})
 			// AppKit puts the traffic lights back where it wants them when
 			// the window shows, gains or loses focus, or comes back from
 			// the Dock, and MyGo moves them only on a resize, a new title or

@@ -61,6 +61,14 @@ func deviceTile(st *app.State, d *model.Device, renaming *ui.Signal[*model.Devic
 			}
 			st.ChooseDevice(d)
 		}).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyEnter && ev.Mods == 0 && renaming.Peek() != d &&
+				st.Target.Peek() == d && len(st.Items.Peek()) > 0 {
+				st.Send()
+				return true
+			}
+			return false
+		}).
 		OnFileDragOver(func(v bool) { over.Set(v && d.Online.Peek()) }).
 		OnFileDrop(func(files []string) {
 			if !d.Online.Peek() {

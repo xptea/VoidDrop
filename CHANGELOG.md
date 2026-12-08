@@ -2,6 +2,11 @@
 
 Each version's section is what the update window shows.
 
+## 0.1.2
+
+- Press Enter to send when you have files, images or text queued in the drop zone.
+- On macOS, VoidDrop now hides from the Dock when its window is closed, staying only in the menu bar tray until reopened.
+
 ## 0.1.1
 
 - Fixed: on macOS, VoidDrop could say Tailscale isn't running while it was connected.

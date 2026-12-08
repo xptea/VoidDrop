@@ -1019,3 +1019,43 @@ func TestClipboardPrefsSavedAndRestored(t *testing.T) {
 		t.Errorf("UseClipboard didn't restore switches: files=%v images=%v", st2.Clipboard.Files.Peek(), st2.Clipboard.Images.Peek())
 	}
 }
+
+func TestEnterSendsFiles(t *testing.T) {
+	st, tt := start(t)
+
+	// Enter with no items does nothing.
+	tt.Key(0, ui.KeyEnter)
+	if st.Phase.Peek() != app.Idle {
+		t.Fatalf("Enter with no items started send: %v", st.Phase.Peek())
+	}
+
+	// Click a device tile (leaving focus on the tile), drop a file, press Enter -> sends.
+	click(t, tt, "Seth Laptop")
+	dropOn(t, tt, "Drop files for Seth Laptop", "/tmp/notes.pdf")
+	tt.Advance(200 * time.Millisecond)
+
+	// While a dialog is open, Enter does not send.
+	st.SettingsOpen.Set(true)
+	tt.Advance(100 * time.Millisecond)
+	tt.Key(0, ui.KeyEnter)
+	if st.Phase.Peek() != app.Idle {
+		t.Fatalf("Enter while Settings open started send: %v", st.Phase.Peek())
+	}
+	st.SettingsOpen.Set(false)
+	tt.Advance(100 * time.Millisecond)
+
+	tt.Key(0, ui.KeyEnter)
+	if st.Phase.Peek() != app.Sending {
+		t.Fatalf("Enter with files didn't start sending: phase %v", st.Phase.Peek())
+	}
+	finishSend(t, tt, st, "enter-send")
+
+	// Paste text without clicking a tile, then press Enter -> sends via window shortcut.
+	tt.SetClipboard("hello")
+	tt.Key(ui.Cmd, ui.KeyV)
+	tt.Advance(200 * time.Millisecond)
+	tt.Key(0, ui.KeyEnter)
+	if st.Phase.Peek() != app.Sending {
+		t.Fatalf("Enter after paste didn't start sending: phase %v", st.Phase.Peek())
+	}
+}
