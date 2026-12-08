@@ -46,20 +46,6 @@ Other people's devices always save into your Downloads. Only your own devices ca
 
 VoidDrop is built with [MyGo](https://github.com/egoist/mygo), a native UI toolkit for Go. It is developed on Linux; macOS and Windows builds have not been tested yet.
 
-## Install
-
-Download VoidDrop from the [latest release](https://github.com/xptea/voiddrop/releases/latest):
-
-- **macOS** (Apple silicon): [VoidDrop-macOS.dmg](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-macOS.dmg)
-- **Windows** (64-bit): [VoidDrop-Windows-Setup.exe](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Windows-Setup.exe)
-- **Linux** (64-bit): [VoidDrop-Linux.tar.gz](https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Linux.tar.gz), or install it with its menu entry by running
-
-  ```bash
-  curl -fsSL https://github.com/xptea/voiddrop/releases/latest/download/install.sh | sh
-  ```
-
-VoidDrop checks for updates in the background and offers to install them. **Settings → System → Check for updates** checks now.
-
 ## Run it from source
 
 You need [Go](https://go.dev/dl/) 1.27.4 or later. MyGo comes with the project.
