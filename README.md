@@ -8,6 +8,16 @@
 
 VoidDrop sends files, folders, images and text between your own computers. Pick a computer, drop or paste what you want to send, and press Send. It goes straight to the other computer over [Tailscale](https://tailscale.com), with no cloud, no account and no pairing codes.
 
+<p align="center">
+  <a href="https://github.com/xptea/voiddrop/releases/latest"><img src=".github/assets/download-macos.svg" alt="Download for macOS (Apple silicon)" height="60"></a>
+  &nbsp;
+  <a href="https://github.com/xptea/voiddrop/releases/latest"><img src=".github/assets/download-windows.svg" alt="Download for Windows (64-bit)" height="60"></a>
+  &nbsp;
+  <a href="#install"><img src=".github/assets/download-linux.svg" alt="Install on Linux (64-bit)" height="60"></a>
+</p>
+
+<p align="center"><sub>Needs <a href="https://tailscale.com/download">Tailscale</a> on each computer. VoidDrop keeps itself up to date.</sub></p>
+
 ## Features
 
 - **Drop, paste or pick.** Drag files and folders in, or press Ctrl+V (⌘V on a Mac) to paste files, an image or text. Click an image to see it big. Hover the stack to fan it out, and scroll to turn through everything you've added.
