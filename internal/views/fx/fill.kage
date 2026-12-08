@@ -1,0 +1,69 @@
+// A card filling as it sends: the thing's color rises from the bottom as
+// a wavy liquid, Progress from 0 to 1. Above the line an image shows dim
+// and gray; below it, in full color, tinted near the surface. Cards with
+// no picture fill with a glassy wash of Tint over their face. A glowing
+// line rides the surface, and small bubbles rise through the liquid.
+
+var Progress float
+var Time float
+var Tint vec4
+var HasImage float
+
+func coverAt(pos vec2) vec4 {
+	size := rectSize()
+	isz := image0Size()
+	k := max(size.x/isz.x, size.y/isz.y)
+	off := (size - isz*k) * 0.5
+	return image0Sample((pos - off) / k)
+}
+
+func hash(n float) float {
+	return fract(sin(n*91.3458) * 47453.5453)
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	// The surface: lower than the top until done, waving most midway.
+	amp := smoothstep(0.0, 0.1, Progress) * (1.0 - smoothstep(0.88, 1.0, Progress))
+	wave := sin(pos.x*0.055+Time*3.4)*3.2 + sin(pos.x*0.13-Time*2.3)*1.6
+	level := mix(size.y+8.0, -8.0, Progress) + wave*amp
+	d := pos.y - level // positive under the surface
+	under := smoothstep(-0.8, 0.8, d)
+
+	tint := Tint.rgb
+	col := vec4(0)
+	if HasImage > 0.5 {
+		c := coverAt(pos)
+		g := dot(c.rgb, vec3(0.299, 0.587, 0.114))
+		dim := vec4(vec3(g)*0.45, c.a)
+		// Near the surface the liquid takes the image's own color.
+		near := exp(-max(d, 0.0) / 26.0) * 0.35
+		lit := vec4(mix(c.rgb, tint*c.a, near), c.a)
+		col = mix(dim, lit, under)
+	} else {
+		a := 0.62 * under
+		col = vec4(tint*a, a)
+	}
+
+	// Bubbles rising through the liquid.
+	b := 0.0
+	for i := 0; i < 7; i++ {
+		fi := float(i)
+		x := (0.1 + 0.8*hash(fi)) * size.x
+		speed := 18.0 + 22.0*hash(fi+3.1)
+		y := size.y - mod(Time*speed+hash(fi+7.7)*size.y, size.y+20.0) + 10.0
+		r := 1.6 + 2.2*hash(fi+1.9)
+		bd := length(pos - vec2(x+sin(Time*2.0+fi)*3.0, y))
+		b += (1.0 - smoothstep(r-0.8, r+0.6, bd)) * step(level+4.0, y)
+	}
+	b = clamp(b, 0.0, 1.0) * 0.55 * amp
+
+	// The glowing surface line.
+	glow := exp(-abs(d)/1.6)*0.9 + exp(-abs(d)/7.0)*0.35
+	glow *= amp
+	add := clamp(glow+b, 0.0, 1.0)
+	light := mix(tint, vec3(1.0), 0.45)
+	out := col.rgb*(1.0-add) + light*add
+	alpha := clamp(col.a+add, 0.0, 1.0)
+	return vec4(out, alpha)
+}

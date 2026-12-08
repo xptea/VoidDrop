@@ -1,0 +1,107 @@
+// Package tailnet reads this computer's place on Tailscale: whether it
+// runs, its name and addresses, and the account it is logged in to.
+package tailnet
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os/exec"
+	"runtime"
+	"strings"
+)
+
+// State is how Tailscale is on this computer.
+type State int
+
+const (
+	Unknown      State = iota // not read yet
+	NotInstalled              // no tailscale command
+	Stopped                   // installed, not connected
+	NeedsLogin                // connected to nothing: log in first
+	Running
+)
+
+// Status is this computer on the tailnet.
+type Status struct {
+	State    State
+	HostName string // as Tailscale names it, "seth-desktop"
+	DNSName  string // its MagicDNS name, "seth-desktop.tail1234.ts.net"
+	IPv4     string // 100.x.y.z
+	IPv6     string
+	Account  string // the login of the tailnet's account
+	OS       string
+	Version  string
+	UserID   int64 // the account this computer is logged in as
+}
+
+// raw is the part of `tailscale status --json` VoidDrop reads.
+type raw struct {
+	Version      string
+	BackendState string
+	Self         *struct {
+		UserID       int64
+		HostName     string
+		DNSName      string
+		OS           string
+		TailscaleIPs []string
+	}
+	CurrentTailnet *struct{ Name string }
+}
+
+// command is the tailscale command, which macOS keeps in its app.
+func command() string {
+	if p, err := exec.LookPath("tailscale"); err == nil {
+		return p
+	}
+	if runtime.GOOS == "darwin" {
+		return "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+	}
+	return "tailscale"
+}
+
+// Read asks Tailscale for this computer's status.
+func Read(ctx context.Context) (Status, error) {
+	out, err := exec.CommandContext(ctx, command(), "status", "--json").Output()
+	var ee *exec.Error
+	if errors.As(err, &ee) {
+		return Status{State: NotInstalled}, nil
+	}
+	if len(out) == 0 && err != nil {
+		// No answer from the daemon: installed but not running.
+		return Status{State: Stopped}, nil
+	}
+	return Parse(out)
+}
+
+// Parse reads the JSON of `tailscale status --json`.
+func Parse(data []byte) (Status, error) {
+	var r raw
+	if err := json.Unmarshal(data, &r); err != nil {
+		return Status{State: Stopped}, err
+	}
+	st := Status{Version: strings.SplitN(r.Version, "-", 2)[0]}
+	switch r.BackendState {
+	case "Running":
+		st.State = Running
+	case "NeedsLogin", "NeedsMachineAuth":
+		st.State = NeedsLogin
+	default:
+		st.State = Stopped
+	}
+	if s := r.Self; s != nil {
+		st.HostName, st.OS, st.UserID = s.HostName, s.OS, s.UserID
+		st.DNSName = strings.TrimSuffix(s.DNSName, ".")
+		for _, ip := range s.TailscaleIPs {
+			if strings.Contains(ip, ":") {
+				st.IPv6 = ip
+			} else {
+				st.IPv4 = ip
+			}
+		}
+	}
+	if t := r.CurrentTailnet; t != nil {
+		st.Account = t.Name
+	}
+	return st, nil
+}

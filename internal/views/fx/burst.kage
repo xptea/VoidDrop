@@ -1,0 +1,26 @@
+// Done: a ring of Color spreads from the middle and fades, and twelve
+// sparks fly out and shrink, as T goes from 0 to 1.
+
+var T float
+var Color vec4
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	p := pos - size*0.5
+	R := min(size.x, size.y) * 0.5
+	e := 1.0 - pow(1.0-T, 3.0)
+
+	rr := mix(R*0.3, R*0.8, e)
+	ring := exp(-abs(length(p)-rr)/(1.5+3.0*(1.0-T))) * (1.0 - T)
+
+	spark := 0.0
+	sr := mix(R*0.35, R*0.92, e)
+	rad := 4.5 * (1.0 - T*0.85)
+	for i := 0; i < 12; i++ {
+		ang := float(i)*0.5235988 + 0.26
+		c := vec2(cos(ang), sin(ang)) * sr
+		spark += 1.0 - smoothstep(rad-0.6, rad+0.6, length(p-c))
+	}
+	v := clamp(ring*0.85+spark, 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, T))
+	return vec4(Color.rgb*v, v)
+}

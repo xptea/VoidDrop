@@ -1,0 +1,28 @@
+// The device tile being sent to: a line of Color runs around its border
+// from the top, as far as Progress, glowing, its head brightest. Fade
+// takes it away once the send is done.
+
+var Progress float
+var Fade float
+var Color vec4
+var Radius float
+
+func roundRect(p vec2, half vec2, r float) float {
+	q := abs(p) - half + r
+	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r
+}
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	size := rectSize()
+	p := pos - size*0.5
+	d := roundRect(p, size*0.5-1.5, Radius-1.5)
+	// How far around, from the top middle, clockwise, 0 to 1.
+	a := atan2(p.x, -p.y)/6.2831853 + 0.5
+	a = fract(a + 0.5)
+	on := 1.0 - smoothstep(Progress-0.004, Progress+0.004, a)
+	line := exp(-abs(d)/0.9) * on
+	head := exp(-abs(d)/4.0) * exp(-abs(a-Progress)*40.0) * step(0.001, Progress) * (1.0 - step(0.999, Progress))
+	track := exp(-abs(d)/0.9) * 0.18
+	v := clamp(line+head*1.2+track, 0.0, 1.0) * Fade
+	return vec4(Color.rgb*v, v)
+}
