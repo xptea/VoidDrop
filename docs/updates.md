@@ -59,7 +59,9 @@ to set up.
 
 ## Platforms
 
-The workflow builds three, each on its own runner:
+The workflow builds three, each on its own runner, one after the other
+(`max-parallel: 1`): every build merges its lines into the release's one
+`SHA256SUMS`, and two uploading at once clash. Don't make them parallel.
 
 | Platform | Runner | People install | It updates |
 |---|---|---|---|

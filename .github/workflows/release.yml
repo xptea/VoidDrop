@@ -57,6 +57,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # One at a time: each build merges its checksums into the release's
+      # one SHA256SUMS, and two uploading at once clash (HTTP 422), or one
+      # loses the other's lines.
+      max-parallel: 1
       matrix:
         include:
           # Apple silicon only.
