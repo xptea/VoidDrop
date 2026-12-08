@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -60,11 +62,24 @@ func command() string {
 	return "tailscale"
 }
 
+// tailscale runs the tailscale command with args and returns its output.
+//
+// On macOS the command is often the Tailscale app's own binary, which is
+// both the app and the CLI. Run from Terminal it acts as the CLI; run from
+// an app opened in Finder it starts as the app and prints nothing, so
+// VoidDrop thought Tailscale was off. TAILSCALE_BE_CLI=1 makes it the CLI.
+func tailscale(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, command(), args...)
+	cmd.Env = append(os.Environ(), "TAILSCALE_BE_CLI=1")
+	return cmd.Output()
+}
+
 // Read asks Tailscale for this computer's status.
 func Read(ctx context.Context) (Status, error) {
-	out, err := exec.CommandContext(ctx, command(), "status", "--json").Output()
+	out, err := tailscale(ctx, "status", "--json")
 	var ee *exec.Error
-	if errors.As(err, &ee) {
+	if errors.As(err, &ee) || errors.Is(err, fs.ErrNotExist) {
+		// No tailscale command, nor the macOS app.
 		return Status{State: NotInstalled}, nil
 	}
 	if len(out) == 0 && err != nil {

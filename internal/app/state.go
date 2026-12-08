@@ -115,12 +115,13 @@ type State struct {
 	Trusts
 
 	// Transport reaches other devices; nil plays the demo.
-	Transport  Transport
-	lastNodes  map[string]tailnet.Node // my devices on the tailnet, last read
-	removed    map[string]bool         // IDs of devices the user removed
-	sending    []int                   // the IDs of the items on their way
-	cancelSend func()
-	userChose  bool // the user chose the target, rather than VoidDrop
+	Transport   Transport
+	lastNodes   map[string]tailnet.Node // my devices on the tailnet, last read
+	removed     map[string]bool         // IDs of devices the user removed
+	sending     []int                   // the IDs of the items on their way
+	cancelSend  func()
+	userChose   bool   // the user chose the target, rather than VoidDrop
+	savedTarget string // ID of the device the user last chose, kept in prefs
 	// DemoAsk, in the demo, shows the prompt of a new device asking.
 	DemoAsk func()
 	// Rescan reads the devices again now, not at the next turn.

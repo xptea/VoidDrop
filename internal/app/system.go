@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -29,6 +30,18 @@ type Platform interface {
 	OpenURL(url string) error
 }
 
+// ClipboardPrefs are the Sending page's clipboard switches kept between launches.
+type ClipboardPrefs struct {
+	Images      bool `json:"images"`
+	Text        bool `json:"text"`
+	Files       bool `json:"files"`
+	Folders     bool `json:"folders"`
+	ImagesOnly  bool `json:"imagesOnly"`
+	TextOnly    bool `json:"textOnly"`
+	FilesOnly   bool `json:"filesOnly"`
+	FoldersOnly bool `json:"foldersOnly"`
+}
+
 // Prefs are the settings kept between launches.
 type Prefs struct {
 	OpenWindowAtLogin bool `json:"openWindowAtLogin"`
@@ -42,6 +55,10 @@ type Prefs struct {
 	// Theme is "system", "light" or "dark"; Accent an accent's ID.
 	Theme  string `json:"theme,omitempty"`
 	Accent string `json:"accent,omitempty"`
+	// Clipboard are the Sending page's clipboard switches.
+	Clipboard *ClipboardPrefs `json:"clipboard,omitempty"`
+	// LastTarget is the ID of the device the user last chose to send to.
+	LastTarget string `json:"lastTarget,omitempty"`
 }
 
 // System is the System page of settings.
@@ -86,18 +103,55 @@ func (st *State) ApplyStartAtLogin(on bool) {
 	}
 }
 
+// ClipboardPrefs are the current clipboard settings, following their signals.
+func (st *State) ClipboardPrefs() ClipboardPrefs {
+	c := st.Clipboard
+	return ClipboardPrefs{
+		Images:      c.Images.Get(),
+		Text:        c.Text.Get(),
+		Files:       c.Files.Get(),
+		Folders:     c.Folders.Get(),
+		ImagesOnly:  c.ImagesOnly.Get(),
+		TextOnly:    c.TextOnly.Get(),
+		FilesOnly:   c.FilesOnly.Get(),
+		FoldersOnly: c.FoldersOnly.Get(),
+	}
+}
+
+// UseClipboard puts back the clipboard settings kept, if any.
+func (st *State) UseClipboard(p *ClipboardPrefs) {
+	if p == nil {
+		return
+	}
+	c := st.Clipboard
+	c.Images.Set(p.Images)
+	c.Text.Set(p.Text)
+	c.Files.Set(p.Files)
+	c.Folders.Set(p.Folders)
+	c.ImagesOnly.Set(p.ImagesOnly)
+	c.TextOnly.Set(p.TextOnly)
+	c.FilesOnly.Set(p.FilesOnly)
+	c.FoldersOnly.Set(p.FoldersOnly)
+}
+
 // SavePrefs keeps the settings for the next launch.
 func (st *State) SavePrefs() {
-	if st.Platform != nil {
-		st.Platform.SavePrefs(Prefs{
-			OpenWindowAtLogin: st.Sys.OpenWindow.Peek(),
-			PauseReceiving:    !st.Net.Receiving.Peek(),
-			OtherDevices:      st.Others.Peek(),
-			Devices:           ui.Untrack(st.DeviceSettings),
-			Removed:           st.removedIDs(),
-			Theme:             string(st.Look.Mode.Peek()),
-			Accent:            st.Look.Accent.Peek(),
-		})
+	if st.Platform == nil {
+		return
+	}
+	clip := ui.Untrack(st.ClipboardPrefs)
+	if err := st.Platform.SavePrefs(Prefs{
+		OpenWindowAtLogin: st.Sys.OpenWindow.Peek(),
+		PauseReceiving:    !st.Net.Receiving.Peek(),
+		OtherDevices:      st.Others.Peek(),
+		Devices:           ui.Untrack(st.DeviceSettings),
+		Removed:           st.removedIDs(),
+		Theme:             string(st.Look.Mode.Peek()),
+		Accent:            st.Look.Accent.Peek(),
+		Clipboard:         &clip,
+		LastTarget:        st.savedTarget,
+	}); err != nil {
+		log.Print("save prefs: ", err)
 	}
 }
 

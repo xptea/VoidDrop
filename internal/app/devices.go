@@ -24,7 +24,18 @@ func (st *State) ShownDevices() []*model.Device {
 // on one computer means nothing on another.
 func (st *State) ChooseDevice(d *model.Device) {
 	st.userChose = true
+	if d != nil && d.ID != "" && st.savedTarget != d.ID {
+		st.savedTarget = d.ID
+		st.SavePrefs()
+	}
 	st.choose(d)
+}
+
+// UseTarget remembers the device ID last chosen so KeepTarget prefers it
+// once it is shown and online.
+func (st *State) UseTarget(id string) {
+	st.savedTarget = id
+	st.KeepTarget()
 }
 
 func (st *State) choose(d *model.Device) {
@@ -37,25 +48,41 @@ func (st *State) choose(d *model.Device) {
 }
 
 // KeepTarget moves the target to another device when it is hidden or
-// removed, and from an offline one VoidDrop chose itself: to the first
-// shown and online, else the first shown.
+// removed, and from an offline one VoidDrop chose itself: to the saved
+// target if shown and online, else the first shown and online, else the
+// first shown.
 func (st *State) KeepTarget() {
 	t := st.Target.Peek()
 	if t.Shown.Peek() && st.has(t) && (t.Online.Peek() || st.userChose) {
 		return
 	}
-	var first *model.Device
+	var first, firstOnline, savedOffline *model.Device
 	for _, d := range st.Devices.Peek() {
 		if !d.Shown.Peek() {
 			continue
 		}
 		if d.Online.Peek() {
-			st.choose(d)
-			return
+			if st.savedTarget != "" && d.ID == st.savedTarget {
+				st.choose(d)
+				return
+			}
+			if firstOnline == nil {
+				firstOnline = d
+			}
+		} else if st.savedTarget != "" && d.ID == st.savedTarget {
+			savedOffline = d
 		}
 		if first == nil {
 			first = d
 		}
+	}
+	if firstOnline != nil {
+		st.choose(firstOnline)
+		return
+	}
+	if savedOffline != nil {
+		st.choose(savedOffline)
+		return
 	}
 	if t.Shown.Peek() && st.has(t) {
 		return // the offline one it has is as good as any
@@ -144,4 +171,15 @@ func (st *State) RenameDevice(d *model.Device, name string) {
 		name = ""
 	}
 	d.Nick.Set(name)
+}
+
+// RefreshDevice checks whether d (and the other devices) are online now.
+func (st *State) RefreshDevice(d *model.Device) {
+	if st.Rescan == nil {
+		return
+	}
+	if d != nil {
+		d.Checking.Set(true)
+	}
+	st.Rescan()
 }

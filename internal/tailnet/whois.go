@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"runtime"
 )
 
@@ -48,7 +47,7 @@ func WhoIs(ctx context.Context, addr string) (Peer, error) {
 	if _, serr := os.Stat(localSocket); serr == nil && runtime.GOOS == "linux" {
 		data, err = whoisSocket(ctx, addr)
 	} else {
-		data, err = exec.CommandContext(ctx, command(), "whois", "--json", addr).Output()
+		data, err = tailscale(ctx, "whois", "--json", addr)
 	}
 	if err != nil {
 		return Peer{}, err

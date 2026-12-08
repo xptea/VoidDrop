@@ -3,7 +3,6 @@ package tailnet
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
 	"slices"
 	"strings"
 )
@@ -36,7 +35,7 @@ type rawPeers struct {
 // ReadPeers asks Tailscale for this computer's status and the other
 // devices of its tailnet.
 func ReadPeers(ctx context.Context) (Status, []Node, error) {
-	out, err := exec.CommandContext(ctx, command(), "status", "--json").Output()
+	out, err := tailscale(ctx, "status", "--json")
 	if err != nil && len(out) == 0 {
 		st, rerr := Read(ctx)
 		return st, nil, rerr

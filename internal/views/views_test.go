@@ -891,3 +891,131 @@ func TestTailscaleSetupAndNoDevices(t *testing.T) {
 	}
 	shot(t, tt, "no-devices")
 }
+
+type fakePlatform struct {
+	saved []app.Prefs
+}
+
+func (f *fakePlatform) OpenAtLogin() bool           { return false }
+func (f *fakePlatform) SetOpenAtLogin(bool) error   { return nil }
+func (f *fakePlatform) SavePrefs(p app.Prefs) error { f.saved = append(f.saved, p); return nil }
+func (f *fakePlatform) Version() string             { return "test" }
+func (f *fakePlatform) CheckForUpdates()            {}
+func (f *fakePlatform) SetAppearance(app.ThemeMode) {}
+func (f *fakePlatform) OpenURL(string) error        { return nil }
+
+func TestRightClickDeviceTileRenameAndRefresh(t *testing.T) {
+	st := app.New()
+	fp := &fakePlatform{}
+	st.Platform = fp
+	st.UseDeviceSettings([]model.DeviceSettings{
+		{ID: "nRas", Host: "ras-server", OS: "linux"},
+		{ID: "nMac", Host: "seths-macbook-air", OS: "macOS"},
+	}, nil)
+	st.SyncPeers(7, []tailnet.Node{
+		{ID: "nRas", Name: "ras-server", OS: "linux", IPv4: "100.64.0.1", Online: false, UserID: 7},
+		{ID: "nMac", Name: "seths-macbook-air", OS: "macOS", IPv4: "100.64.0.2", Online: true, UserID: 7},
+	}, map[string]bool{"nMac": true})
+
+	rescans := 0
+	st.Rescan = func() { rescans++ }
+	tt := ui.NewTester(Root(st), winW, winH)
+	tt.Advance(200 * time.Millisecond)
+
+	// Right-click an offline device tile and rename it.
+	if err := tt.RightClick("Ras Server"); err != nil {
+		t.Fatalf("right-click offline tile: %v", err)
+	}
+	if err := tt.ChooseMenuItem("Rename"); err != nil {
+		t.Fatalf("choose Rename: %v", err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("Home Server")
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(100 * time.Millisecond)
+
+	if got := st.Devices.Peek()[0].PeekName(); got != "Home Server" {
+		t.Fatalf("offline device name = %q, want %q", got, "Home Server")
+	}
+	if len(fp.saved) == 0 || fp.saved[len(fp.saved)-1].Devices[0].Nick != "Home Server" {
+		t.Errorf("rename not saved to prefs: %+v", fp.saved)
+	}
+
+	// Right-click the offline tile and press Escape to cancel a rename.
+	if err := tt.RightClick("Home Server"); err != nil {
+		t.Fatalf("right-click renamed tile: %v", err)
+	}
+	if err := tt.ChooseMenuItem("Rename"); err != nil {
+		t.Fatalf("choose Rename again: %v", err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("Ignored")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(100 * time.Millisecond)
+	if got := st.Devices.Peek()[0].PeekName(); got != "Home Server" {
+		t.Errorf("escape didn't cancel rename: got %q", got)
+	}
+
+	// Right-click the offline tile and refresh to check if it's online.
+	if err := tt.RightClick("Home Server"); err != nil {
+		t.Fatalf("right-click for refresh: %v", err)
+	}
+	if err := tt.ChooseMenuItem("Refresh"); err != nil {
+		t.Fatalf("choose Refresh: %v", err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if rescans != 1 {
+		t.Fatalf("rescans = %d, want 1", rescans)
+	}
+	if !tt.HasText("Checking…") {
+		t.Errorf("expected Checking… while refreshing, texts %q", tt.Texts())
+	}
+
+	// Peer answers online: Checking clears and the tile becomes selectable.
+	st.SyncPeers(7, []tailnet.Node{
+		{ID: "nRas", Name: "ras-server", OS: "linux", IPv4: "100.64.0.1", Online: true, UserID: 7},
+		{ID: "nMac", Name: "seths-macbook-air", OS: "macOS", IPv4: "100.64.0.2", Online: true, UserID: 7},
+	}, map[string]bool{"nRas": true, "nMac": true})
+	tt.Advance(100 * time.Millisecond)
+	if tt.HasText("Checking…") || !tt.HasText("Home Server") {
+		t.Errorf("after sync: texts %q", tt.Texts())
+	}
+	click(t, tt, "Home Server")
+	if st.Target.Peek().ID != "nRas" {
+		t.Errorf("clicking newly online device didn't select it: target %q", st.Target.Peek().ID)
+	}
+
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+	if se := tt.StaticEffects(); len(se) > 0 {
+		t.Errorf("static effects: %v", se)
+	}
+}
+
+func TestClipboardPrefsSavedAndRestored(t *testing.T) {
+	st := app.New()
+	fp := &fakePlatform{}
+	st.Platform = fp
+	tt := ui.NewTester(Root(st), winW, winH)
+
+	click(t, tt, "Settings")
+	click(t, tt, "Sending")
+	tt.Advance(200 * time.Millisecond)
+	click(t, tt, "Copy Files and archives to their clipboard")
+	tt.Advance(200 * time.Millisecond)
+
+	if len(fp.saved) == 0 {
+		t.Fatal("expected SavePrefs after toggling clipboard setting")
+	}
+	last := fp.saved[len(fp.saved)-1]
+	if last.Clipboard == nil || !last.Clipboard.Files || !last.Clipboard.Images {
+		t.Fatalf("saved clipboard prefs = %+v", last.Clipboard)
+	}
+
+	st2 := app.New()
+	st2.UseClipboard(last.Clipboard)
+	if !st2.Clipboard.Files.Peek() || !st2.Clipboard.Images.Peek() {
+		t.Errorf("UseClipboard didn't restore switches: files=%v images=%v", st2.Clipboard.Files.Peek(), st2.Clipboard.Images.Peek())
+	}
+}

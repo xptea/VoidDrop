@@ -46,6 +46,7 @@ func (st *State) SyncPeers(self int64, nodes []tailnet.Node, running map[string]
 		// Tailscale isn't up: the devices are as they were, offline.
 		for _, d := range st.Devices.Peek() {
 			d.Online.Set(false)
+			d.Checking.Set(false)
 		}
 		st.KeepTarget()
 		return
@@ -90,6 +91,7 @@ func updateDevice(d *model.Device, n tailnet.Node, running bool) {
 	d.OS = model.OSOf(n.OS)
 	d.Kind = model.KindOf(d.OS)
 	d.Online.Set(running)
+	d.Checking.Set(false)
 }
 
 // UseDeviceSettings puts back the devices as they were kept, offline

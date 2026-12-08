@@ -17,7 +17,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/transfer"
 
 	"github.com/xptea/voiddrop/internal/app"
 	"github.com/xptea/voiddrop/internal/clipstage"
@@ -31,34 +30,85 @@ var trayIcon []byte
 
 // Desktop is the computer VoidDrop runs on.
 type Desktop struct {
-	prefsPath string
+	prefsPath  string
+	legacyPath string
 }
 
 func New() *Desktop {
-	dir, err := os.UserConfigDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
-		dir = os.TempDir()
+		home, err = os.UserConfigDir()
+		if err != nil {
+			home = os.TempDir()
+		}
 	}
-	return &Desktop{prefsPath: filepath.Join(dir, "voiddrop", "settings.json")}
+	var legacy string
+	if cfg, err := os.UserConfigDir(); err == nil {
+		legacy = filepath.Join(cfg, "voiddrop", "settings.json")
+	}
+	return newDesktop(filepath.Join(home, ".VoidDrop", "settings.json"), legacy)
+}
+
+func newDesktop(prefsPath, legacyPath string) *Desktop {
+	return &Desktop{prefsPath: prefsPath, legacyPath: legacyPath}
 }
 
 // LoadPrefs reads the settings kept, and reports whether this is the
-// first launch, which has none.
+// first launch, which has none. If settings exist only at the older
+// config path, they are moved into ~/.VoidDrop/settings.json.
 func (d *Desktop) LoadPrefs() (p app.Prefs, first bool) {
 	data, err := os.ReadFile(d.prefsPath)
 	if err != nil {
-		return p, errors.Is(err, os.ErrNotExist)
+		if !errors.Is(err, os.ErrNotExist) {
+			return p, false
+		}
+		if d.legacyPath != "" && d.legacyPath != d.prefsPath {
+			if old, lerr := os.ReadFile(d.legacyPath); lerr == nil {
+				json.Unmarshal(old, &p)
+				_ = d.SavePrefs(p)
+				return p, false
+			}
+		}
+		return p, true
 	}
 	json.Unmarshal(data, &p)
 	return p, false
 }
 
 func (d *Desktop) SavePrefs(p app.Prefs) error {
-	data, _ := json.MarshalIndent(p, "", "  ")
-	if err := os.MkdirAll(filepath.Dir(d.prefsPath), 0o700); err != nil {
+	data, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(d.prefsPath, data, 0o600)
+	data = append(data, '\n')
+	dir := filepath.Dir(d.prefsPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "settings-*.json.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, d.prefsPath); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	return nil
 }
 
 func (d *Desktop) OpenAtLogin() bool            { return mygo.App.OpenAtLogin() }
@@ -191,33 +241,6 @@ func AddTray(st *app.State) bool {
 		return false
 	}
 	return true
-}
-
-// clipboard is mygo.Clipboard as clipstage takes it.
-type clipboard struct{}
-
-func (clipboard) Write(d transfer.Data) error  { return mygo.Clipboard.Write(d) }
-func (clipboard) ReadFiles() ([]string, error) { return mygo.Clipboard.ReadFiles() }
-
-func (clipboard) SetText(text string) error {
-	mygo.RunOnMain(func() { mygo.Clipboard.WriteText(text) })
-	return nil
-}
-
-func (clipboard) SetImage(png []byte) error {
-	var err error
-	done := make(chan struct{})
-	mygo.RunOnMain(func() { err = mygo.Clipboard.WriteImage(png); close(done) })
-	<-done
-	return err
-}
-
-func (clipboard) SetFiles(paths []string) error {
-	var err error
-	done := make(chan struct{})
-	mygo.RunOnMain(func() { err = mygo.Clipboard.WriteFiles(paths...); close(done) })
-	<-done
-	return err
 }
 
 // StartReceiver takes sends from the tailnet into this computer, as the

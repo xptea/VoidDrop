@@ -2,6 +2,15 @@
 
 Each version's section is what the update window shows.
 
+## 0.1.1
+
+- Fixed: on macOS, VoidDrop could say Tailscale isn't running while it was connected.
+- Fixed: on Linux, text and files sent to the clipboard didn't arrive there while VoidDrop was in the tray.
+- Fixed: on macOS, the window buttons could sit off center in the title bar.
+- Right-click a device to rename it, or to check again whether it's online.
+- VoidDrop remembers the device you last sent to and your clipboard settings.
+- Settings are now kept in `~/.VoidDrop`, and moved there from where they were.
+
 ## 0.1.0
 
 The first release.

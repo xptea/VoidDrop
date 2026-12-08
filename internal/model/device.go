@@ -65,6 +65,8 @@ type Device struct {
 	OS   OS
 	// Online is true while VoidDrop on it answers.
 	Online *ui.Signal[bool]
+	// Checking is true while VoidDrop is refreshing whether the device is online.
+	Checking *ui.Signal[bool]
 
 	Nick  *ui.Signal[string] // the user's name for it; empty for none
 	Shown *ui.Signal[bool]   // in the row of devices
@@ -75,7 +77,7 @@ type Device struct {
 }
 
 func NewDevice(host, addr string, kind Kind, os OS, online bool) *Device {
-	return &Device{Host: host, Addr: addr, Kind: kind, OS: os, Online: ui.NewSignal(online),
+	return &Device{Host: host, Addr: addr, Kind: kind, OS: os, Online: ui.NewSignal(online), Checking: ui.NewSignal(false),
 		Nick: ui.NewSignal(""), Shown: ui.NewSignal(true), Icon: ui.NewSignal(IconAuto), SaveTo: ui.NewSignal("")}
 }
 

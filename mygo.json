@@ -1,7 +1,7 @@
 {
   "name": "VoidDrop",
   "identifier": "io.github.xptea.voiddrop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "out": "build",
   "updates": {
     "publicKey": "ifNJ7glbiLLzCk6HJeu1C2YSZg2MRaHYO3uX9fJI5Es=",

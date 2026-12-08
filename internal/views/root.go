@@ -58,6 +58,11 @@ func Root(st *app.State) func() {
 				st.SavePrefs()
 			}
 		})
+		ui.Watch(st.ClipboardPrefs, func(now, was app.ClipboardPrefs) {
+			if now != was {
+				st.SavePrefs()
+			}
+		})
 		// What is set for each device is kept, as it changes.
 		ui.Watch(func() string { return fmt.Sprint(st.DeviceSettings()) }, func(now, was string) {
 			if now != was {

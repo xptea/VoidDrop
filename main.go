@@ -16,6 +16,8 @@ package main
 
 import (
 	"log"
+	"os"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -27,6 +29,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == system.HoldClipboardArg {
+		system.HoldClipboard()
+		return
+	}
 	system.FixDevIcon()
 	st := app.New()
 	sys := system.New()
@@ -35,6 +41,7 @@ func main() {
 	st.Sys.OpenWindow.Set(prefs.OpenWindowAtLogin)
 	st.Net.Receiving.Set(!prefs.PauseReceiving)
 	st.UseLook(prefs.Theme, prefs.Accent)
+	st.UseClipboard(prefs.Clipboard)
 	st.ReadTailnet = tailnet.Read
 	demo := system.DemoMode()
 	if demo {
@@ -47,6 +54,7 @@ func main() {
 		// My devices on Tailscale, as I left them, until it is read again.
 		st.Transport = system.Remote{}
 		st.UseDeviceSettings(prefs.Devices, prefs.Removed)
+		st.UseTarget(prefs.LastTarget)
 	}
 	// GTK rings a widget files are dragged over in green, at the window's
 	// corners: VoidDrop shows drops itself.
@@ -68,7 +76,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		if first && !demo {
 			sys.FirstLaunch()
-			sys.SavePrefs(prefs)
+			st.SavePrefs()
 		}
 		st.Sys.StartAtLogin.Set(st.Platform.OpenAtLogin())
 		st.HasTray = system.AddTray(st)
@@ -104,6 +112,18 @@ func main() {
 				st.Win.Hide()
 			}
 		})
+		if runtime.GOOS == "darwin" {
+			// AppKit puts the traffic lights back where it wants them when
+			// the window shows, gains or loses focus, or comes back from
+			// the Dock, and MyGo moves them only on a resize, a new title or
+			// a new appearance: they sat off center until the next of
+			// those. Setting the title once AppKit is done moves them back.
+			place := func() { go mygo.RunOnMain(func() { st.Win.SetTitle("VoidDrop") }) }
+			st.Win.OnShow(place)
+			st.Win.OnFocus(place)
+			st.Win.OnBlur(place)
+			st.Win.OnRestore(place)
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
