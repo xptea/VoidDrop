@@ -267,7 +267,10 @@ func StartReceiver(st *app.State, stage *clipstage.Stager, known []receiver.Know
 	return srv
 }
 
-// notifyReceived tells of what came in; a click shows it.
+// notifyReceived tells of what came in; a click shows it. It doesn't wait
+// for the notification: the receiver calls it before it answers the
+// sender, and a main thread that was slow to show it, or never did, left
+// the send stuck though all of it had come.
 func notifyReceived(r receiver.Receipt) {
 	from := model.PrettyHost(r.From.Name)
 	n := len(r.Paths)
@@ -278,7 +281,7 @@ func notifyReceived(r receiver.Receipt) {
 	case r.Clip:
 		body += ", and on your clipboard"
 	}
-	mygo.RunOnMain(func() {
+	go mygo.RunOnMain(func() {
 		note := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body, Group: "received"})
 		if n > 0 {
 			first := r.Paths[0]

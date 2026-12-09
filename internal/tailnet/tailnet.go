@@ -71,6 +71,7 @@ func command() string {
 func tailscale(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, command(), args...)
 	cmd.Env = append(os.Environ(), "TAILSCALE_BE_CLI=1")
+	quiet(cmd)
 	return cmd.Output()
 }
 
