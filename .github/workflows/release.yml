@@ -84,6 +84,41 @@ jobs:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.platform }}" -upload
 
+  # VoidDrop for servers (cmd/voiddrop-server): one static binary for each
+  # of Linux's two architectures, its archive signed with the update key
+  # for `voiddrop update`, and the script that installs it.
+  server:
+    needs: draft-release
+    name: Server (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build, sign and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          v="${TAG#v}"
+          mkdir dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=$v" -o dist/voiddrop ./cmd/voiddrop-server
+            name="voiddrop-server-$v-linux-$arch.tar.gz"
+            tar -C dist -czf "dist/$name" voiddrop
+            rm dist/voiddrop
+            go run ./cmd/serverrelease -version "$v" -archive "dist/$name" \
+              -url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$name" \
+              -out "dist/server-update-linux-$arch.json"
+          done
+          cp scripts/install-server.sh dist/
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/*.tar.gz dist/*.json dist/install-server.sh
+
   # Copies of the installers under names without the version, so the
   # README's buttons can link straight to
   # releases/latest/download/<name> and the download starts at once.

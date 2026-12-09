@@ -33,6 +33,11 @@ func main() {
 		system.HoldClipboard()
 		return
 	}
+	// One VoidDrop at a time: opening it again shows the window of the one
+	// that runs, and the new one quits. The demo runs alongside.
+	if !system.DemoMode() && !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
 	system.FixDevIcon()
 	st := app.New()
 	sys := system.New()
@@ -73,6 +78,22 @@ func main() {
 	quitting := false
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 	mygo.App.OnQuitCanceled(func() { quitting = false })
+	showWindow := func() {
+		mygo.RunOnMain(func() {
+			if st.Win != nil {
+				st.Win.Show()
+				st.Win.Focus()
+			}
+		})
+	}
+	mygo.App.OnSecondInstance(func([]string, string) { showWindow() })
+	// macOS opens no second copy: opening VoidDrop again, from Finder or
+	// Spotlight, while its window waits in the menu bar, comes here.
+	mygo.App.OnActivate(func(hasVisibleWindows bool) {
+		if !hasVisibleWindows {
+			showWindow()
+		}
+	})
 	mygo.App.WhenReady(func() {
 		if first && !demo {
 			sys.FirstLaunch()

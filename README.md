@@ -16,7 +16,7 @@ VoidDrop sends files, folders, images and text between your own computers. Pick 
   <a href="https://github.com/xptea/voiddrop/releases/latest/download/VoidDrop-Linux.tar.gz"><img src=".github/assets/download-linux.svg" alt="Download for Linux (64-bit)" height="60"></a>
 </p>
 
-<p align="center"><sub>Needs <a href="https://tailscale.com/download">Tailscale</a> on each computer. VoidDrop keeps itself up to date.</sub></p>
+<p align="center"><sub>Needs <a href="https://tailscale.com/download">Tailscale</a> on each computer. VoidDrop keeps itself up to date.<br>Running a VPS or Raspberry Pi with no screen? <a href="#on-a-server">Install it on a server</a> with one command.</sub></p>
 
 ## Features
 
@@ -24,7 +24,7 @@ VoidDrop sends files, folders, images and text between your own computers. Pick 
 - **See it go.** While a send runs, VoidDrop shows about how long is left; hover that for the speed and how much remains. Hover Send to cancel.
 - **Choose where it lands.** Sends go to Downloads unless you pick another folder. You can browse the other computer's real folders, make new ones and rename them. Each device can have its own default save location.
 - **Straight to the clipboard.** Images and text can also go on the other computer's clipboard. With **Clipboard only**, nothing is saved: files and folders are held in a hidden folder and paste as a move, so they never take space twice.
-- **Your devices, found for you.** The devices of your Tailscale account show up on their own. A device shows as online while VoidDrop runs on it. Rename devices, change their icons, reorder, hide or remove them.
+- **Your devices, found for you.** The devices of your Tailscale account show up on their own, and so do devices shared with you or tagged, once VoidDrop runs on them. A device shows as online while VoidDrop runs on it. Rename devices, change their icons, reorder, hide or remove them.
 - **Lives in the tray.** Closing the window keeps VoidDrop ready in the tray (on desktops without one, closing quits). It starts at login unless you turn that off, and can start without opening its window.
 - **Fits your desktop.** Light, dark or follow the system, with a choice of accent colors. The window keeps your system's own window buttons, on whichever side they go.
 - **Notifications.** When something arrives, VoidDrop tells you, and clicking the notification shows it in its folder.
@@ -38,6 +38,27 @@ VoidDrop knows who is connecting from Tailscale itself, never from anything the 
 - **Everyone else is refused.** VoidDrop listens only on your Tailscale address (port 47100), never on your local network or the internet, and **Receive from my devices** turns receiving off altogether.
 
 Other people's devices always save into your Downloads. Only your own devices can choose another folder or see your folders.
+
+## On a server
+
+VoidDrop also runs on a Linux computer with no screen, such as a VPS or a Raspberry Pi (64-bit Intel/AMD or ARM). With Tailscale connected there, install it with:
+
+```sh
+curl -fsSL https://github.com/xptea/voiddrop/releases/latest/download/install-server.sh | sh
+```
+
+It runs as a service, updates itself once a day, and shows up in the app on your other computers as a server. Sends land in `~/VoidDrop`. From the server:
+
+```sh
+voiddrop devices                     # your tailnet, and which devices run VoidDrop
+voiddrop send seth-laptop report.pdf # send files or folders
+echo hi | voiddrop send seth-laptop  # send text
+voiddrop allow alex-laptop           # let another person's device send
+voiddrop allow you@example.com       # a tagged server: let your own devices in
+voiddrop update                      # update now
+```
+
+A server has no one to ask, so another person's device is refused until you `voiddrop allow` it; the log (`journalctl --user -u voiddrop`, or without `--user` when installed as root) says what to run.
 
 ## Requirements
 
@@ -105,6 +126,7 @@ Updates are signed. The workflow needs the secret key in the repository secret `
 | `internal/clipstage` | Holds files received "clipboard only" so a paste moves them into place |
 | `internal/system` | The computer: settings, start at login, tray, clipboard and notifications |
 | `internal/icons`, `internal/theme` | Icons, colors and shared styles |
+| `cmd/voiddrop-server` | VoidDrop for servers: the `voiddrop` command, with no window |
 
 ## License
 

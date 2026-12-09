@@ -67,6 +67,19 @@ func (t *Trust) Judge(self int64, p tailnet.Peer) Verdict {
 	return Refuse
 }
 
+// Set replaces the devices answered for, as when another process changed
+// them.
+func (t *Trust) Set(known []Known) {
+	t.mu.Lock()
+	t.known = map[string]Known{}
+	for _, k := range known {
+		if k.ID != "" {
+			t.known[k.ID] = k
+		}
+	}
+	t.mu.Unlock()
+}
+
 // Decide remembers your answer for p.
 func (t *Trust) Decide(p tailnet.Peer, allow bool) {
 	t.mu.Lock()

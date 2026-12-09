@@ -186,6 +186,8 @@ func saveToLink(st *app.State, d *model.Device) {
 			switch {
 			case d.Kind == model.Phone:
 				return "Phones save to Downloads"
+			case d.Shared:
+				return "Other people's devices save to Downloads"
 			case !d.Online.Get():
 				return "Choose once it's online"
 			}

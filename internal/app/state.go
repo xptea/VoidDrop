@@ -116,7 +116,8 @@ type State struct {
 
 	// Transport reaches other devices; nil plays the demo.
 	Transport   Transport
-	lastNodes   map[string]tailnet.Node // my devices on the tailnet, last read
+	lastNodes   map[string]tailnet.Node // the devices of the tailnet, last read
+	lastSelf    int64                   // my account, last read
 	removed     map[string]bool         // IDs of devices the user removed
 	sending     []int                   // the IDs of the items on their way
 	cancelSend  func()

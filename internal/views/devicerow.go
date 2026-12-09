@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	tile = s.Of(s.Grow(1), s.Basis(0), s.Direction(s.Vertical), s.Align(s.Center), s.Gap(6),
+	tile = s.Of(s.Grow(1), s.Basis(0), s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
 		s.Padding(12), s.Radius(12), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
 	// Offline tiles stay dimmed and ignore clicks/drops, without setting
 	// Disabled so their right-click menu still opens for Rename and Refresh.
@@ -29,7 +29,7 @@ var (
 func DeviceRow(st *app.State) {
 	renaming := ui.NewSignal[*model.Device](nil)
 	ui.Show(func() bool { return len(st.ShownDevices()) == 0 }, func() { noDevices(st) })
-	ui.Row().Style(s.Gap(8)).Children(func() {
+	ui.Row().Style(s.Gap(8), s.Align(s.Stretch)).Children(func() {
 		ui.For(st.ShownDevices, func(d *model.Device) *model.Device { return d }, func(d *model.Device) {
 			deviceTile(st, d, renaming)
 		})
@@ -95,6 +95,11 @@ func deviceTile(st *app.State, d *model.Device, renaming *ui.Signal[*model.Devic
 					return d.Name()
 				}).Style(s.FontSize(13), s.MaxWidth(120), s.SingleLine(true))
 			})
+			// Another person's device says whose it is.
+			if d.Owner != "" && d.Shared {
+				ui.Text(d.Owner).Style(s.FontSize(11), s.MarginTop(-4), s.MaxWidth(120), s.SingleLine(true),
+					s.TextColor(s.Palette.TextMuted))
+			}
 			sendRing(st, d)
 		})
 }

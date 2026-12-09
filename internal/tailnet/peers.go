@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -17,6 +18,9 @@ type Node struct {
 	Online   bool
 	UserID   int64 // the account it is logged in as
 	Tagged   bool  // owned by tags, as a server, rather than an account
+	// Owner is the display name of its account, "Alex", and OwnerLogin
+	// the account's login; both empty for a tagged device.
+	Owner, OwnerLogin string
 }
 
 type rawPeers struct {
@@ -29,6 +33,10 @@ type rawPeers struct {
 		Online       bool
 		UserID       int64
 		Tags         []string
+	}
+	User map[string]struct {
+		LoginName   string
+		DisplayName string
 	}
 }
 
@@ -58,6 +66,9 @@ func ParsePeers(data []byte) ([]Node, error) {
 	var nodes []Node
 	for _, p := range r.Peer {
 		n := Node{ID: p.ID, HostName: p.HostName, OS: p.OS, Online: p.Online, UserID: p.UserID, Tagged: len(p.Tags) > 0}
+		if u, ok := r.User[strconv.FormatInt(p.UserID, 10)]; ok && !n.Tagged {
+			n.Owner, n.OwnerLogin = u.DisplayName, u.LoginName
+		}
 		n.Name, _, _ = strings.Cut(p.DNSName, ".")
 		if n.Name == "" {
 			n.Name = p.HostName

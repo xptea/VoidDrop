@@ -61,6 +61,12 @@ type Server struct {
 	Received        func(Receipt)
 	// Name and OS describe this computer to my devices.
 	Name, OS string
+	// Headless says, in Hello, that it runs with no screen.
+	Headless bool
+	// Owner, if set, says whether a login's devices count as this
+	// computer's own: a server tagged in Tailscale belongs to no account,
+	// so its owner's devices would be strangers to it.
+	Owner func(login string) bool
 
 	self      atomic.Int64 // the account this computer is logged in as
 	receiving atomic.Bool
@@ -113,6 +119,9 @@ func (s *Server) gate(next http.Handler) http.Handler {
 			return
 		}
 		v := s.Trust.Judge(s.self.Load(), p)
+		if s.isMine(p) {
+			v = Allow
+		}
 		switch {
 		case v == Refuse:
 			http.Error(w, "blocked", http.StatusForbidden)
@@ -174,10 +183,13 @@ func peerOf(r *http.Request) tailnet.Peer {
 	return p
 }
 
-// mine reports whether the request is from a device of my own account.
-func (s *Server) mine(r *http.Request) bool {
+// mine reports whether the request is from a device of my own account,
+// or of an owner's.
+func (s *Server) mine(r *http.Request) bool { return s.isMine(peerOf(r)) }
+
+func (s *Server) isMine(p tailnet.Peer) bool {
 	self := s.self.Load()
-	return self != 0 && peerOf(r).UserID == self
+	return self != 0 && p.UserID == self || p.Login != "" && s.Owner != nil && s.Owner(p.Login)
 }
 
 // destOf is the folder a request saves into: Downloads, or the folder
@@ -198,7 +210,9 @@ func (s *Server) destOf(r *http.Request) (string, error) {
 func flag(r *http.Request, name string) bool { return r.URL.Query().Get(name) == "1" }
 
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, s.helloOf(true))
+	h := s.helloOf(true)
+	h.Yours = s.mine(r)
+	writeJSON(w, h)
 }
 
 // Hello is what VoidDrop tells a device looking for it.
@@ -207,10 +221,16 @@ type Hello struct {
 	Name    string `json:"name"`
 	OS      string `json:"os"`
 	Allowed bool   `json:"allowed"` // false: a send asks first
+	// Headless is VoidDrop on a server with no screen (voiddrop serve):
+	// no clipboard, and no one to ask.
+	Headless bool `json:"headless,omitempty"`
+	// Yours says the asking device counts as this computer's own: the same
+	// account, or an owner's (voiddrop allow you@example.com).
+	Yours bool `json:"yours,omitempty"`
 }
 
 func (s *Server) helloOf(allowed bool) Hello {
-	return Hello{App: "VoidDrop", Name: s.Name, OS: s.OS, Allowed: allowed}
+	return Hello{App: "VoidDrop", Name: s.Name, OS: s.OS, Allowed: allowed, Headless: s.Headless}
 }
 
 // files takes a tar stream of files and folders. ?only=1 puts them on
@@ -286,7 +306,8 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) small(w http.ResponseWriter, r *http.Request, rc Receipt, data []byte, name string, clip func() error) {
-	only := flag(r, "only")
+	// With no clipboard, as on a server, clipboard only saves it instead.
+	only := flag(r, "only") && s.Clip != nil
 	if (only || flag(r, "clip")) && s.Clip != nil {
 		err := clip()
 		if err != nil && only {

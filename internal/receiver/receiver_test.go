@@ -475,3 +475,38 @@ func TestImageGoesOnClipboardAsPNG(t *testing.T) {
 		t.Error("the file isn't the JPEG sent")
 	}
 }
+
+// A server (voiddrop serve) has no clipboard, nor anyone to ask: clipboard
+// only saves instead, and its owner's devices count as its own.
+func TestHeadless(t *testing.T) {
+	rg := newRig(t, func() (bool, error) { return false, errors.New("no one to ask") })
+	rg.srv.Clip, rg.srv.Stage, rg.srv.Headless = nil, nil, true
+	rg.srv.SetSelf(1) // tagged: no account of its own
+	ctx := context.Background()
+	me := rg.from("100.64.0.2:4000")
+	if h, err := me.Hello(ctx); err != nil || !h.Headless {
+		t.Fatalf("hello: %+v %v", h, err)
+	}
+	if _, err := me.SendText(ctx, "hi", SendOptions{}); status(err) != 403 {
+		t.Fatalf("a stranger to a tagged server got in: %v", err)
+	}
+	rg.srv.Owner = func(login string) bool { return login == "seth@example.com" }
+	if h, err := me.Hello(ctx); err != nil || !h.Yours {
+		t.Fatalf("hello to an owner: %+v %v", h, err)
+	}
+	res, err := me.SendText(ctx, "hi", SendOptions{Only: true})
+	if err != nil || res.Clipboard || len(res.Saved) != 1 {
+		t.Fatalf("text only on a server: %+v %v", res, err)
+	}
+	src := t.TempDir()
+	write(t, filepath.Join(src, "a.txt"), "a")
+	if _, err := me.SendFiles(ctx, []string{filepath.Join(src, "a.txt")}, SendOptions{Only: true, Dest: "Drops"}); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, filepath.Join(rg.home, "Drops", "a.txt")) != "a" {
+		t.Error("the owner couldn't choose a folder")
+	}
+	if _, err := rg.from("100.64.0.9:4000").SendText(ctx, "hi", SendOptions{}); status(err) != 403 {
+		t.Errorf("alex got in: %v", err)
+	}
+}

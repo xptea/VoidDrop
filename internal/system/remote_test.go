@@ -94,8 +94,9 @@ func TestLivePeers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running := probe(st.UserID, nodes)
+	hellos := probe(nodes)
 	for _, n := range nodes {
-		t.Logf("%s %s online=%v mine=%v voiddrop=%v", n.Name, n.OS, n.Online, n.UserID == st.UserID, running[n.ID])
+		h, ok := hellos[n.ID]
+		t.Logf("%s %s online=%v mine=%v voiddrop=%v headless=%v", n.Name, n.OS, n.Online, n.UserID == st.UserID, ok, h.Headless)
 	}
 }

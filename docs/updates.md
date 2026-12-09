@@ -66,6 +66,23 @@ buttons link to `releases/latest/download/<name>`, so clicking one starts
 the download. Keep these names, or change the README with them. The
 updater doesn't use these copies, and `SHA256SUMS` doesn't list them.
 
+## Servers
+
+`voiddrop` (`cmd/voiddrop-server`) isn't built by MyGo and doesn't use its
+manifests. The `server` job builds it for linux/amd64 and linux/arm64 and
+uploads, for each:
+
+- `voiddrop-server-<version>-linux-<arch>.tar.gz`, holding `voiddrop`;
+- `server-update-linux-<arch>.json`: version, URL, size and the Ed25519
+  signature of the archive's SHA-256, made by `cmd/serverrelease` with the
+  same `MYGO_UPDATER_PRIVATE_KEY` the app's updates use;
+
+and `install-server.sh`. `voiddrop update` (and the daily timer the script
+installs) reads `releases/latest/download/server-update-linux-<arch>.json`,
+checks the signature against `updates.publicKey` (copied into
+`update.go`; a test keeps them the same), and replaces itself. There are no
+deltas: the archive is about 3 MB.
+
 ## Platforms
 
 The workflow builds three, each on its own runner, one after the other

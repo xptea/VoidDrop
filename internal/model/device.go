@@ -16,6 +16,7 @@ const (
 	Laptop Kind = iota
 	Desktop
 	Phone
+	Server // VoidDrop runs on it with no screen (voiddrop serve)
 )
 
 // OS is a device's operating system, as Tailscale reports it.
@@ -46,13 +47,14 @@ const (
 	IconComputer
 	IconLaptop
 	IconPhone
+	IconServer
 )
 
 // Icons are the icons a user can choose, in the order the picker shows them.
-var Icons = []Icon{IconApple, IconWindows, IconLinux, IconAndroid, IconComputer, IconLaptop, IconPhone}
+var Icons = []Icon{IconApple, IconWindows, IconLinux, IconAndroid, IconComputer, IconLaptop, IconPhone, IconServer}
 
 func (i Icon) String() string {
-	return [...]string{"Automatic", "Apple", "Windows", "Linux", "Android", "Computer", "Laptop", "Phone"}[i]
+	return [...]string{"Automatic", "Apple", "Windows", "Linux", "Android", "Computer", "Laptop", "Phone", "Server"}[i]
 }
 
 // Device is a device of the tailnet. ID, Host, Addr, Kind, OS and Online
@@ -74,6 +76,12 @@ type Device struct {
 	// SaveTo is the folder on the device sends land in unless one is
 	// chosen for a send: "" for its Downloads. Phones keep Downloads.
 	SaveTo *ui.Signal[string]
+
+	// Shared is a device of another account, or a tagged one, which
+	// VoidDrop runs on: sends to it land in its Downloads. Owner is its
+	// account's display name, empty for a tagged device.
+	Shared bool
+	Owner  string
 }
 
 func NewDevice(host, addr string, kind Kind, os OS, online bool) *Device {
@@ -104,6 +112,9 @@ func (d *Device) ShownIcon() Icon {
 
 // AutoIcon is the icon VoidDrop picks for the device by itself.
 func (d *Device) AutoIcon() Icon {
+	if d.Kind == Server {
+		return IconServer
+	}
 	switch d.OS {
 	case MacOS, IOS:
 		return IconApple
@@ -125,7 +136,8 @@ func (d *Device) AutoIcon() Icon {
 
 // CanBrowse reports whether VoidDrop can show the device's folders: an
 // online computer, which runs VoidDrop too. Phones only get Downloads.
-func (d *Device) CanBrowse() bool { return d.Online.Get() && d.Kind != Phone }
+// Another account's device only takes sends into its Downloads.
+func (d *Device) CanBrowse() bool { return d.Online.Get() && d.Kind != Phone && !d.Shared }
 
 // Nobody is the target while there is no device to send to.
 var Nobody = NewDevice("", "", Desktop, OSUnknown, false)
@@ -169,12 +181,16 @@ type DeviceSettings struct {
 	Icon   Icon   `json:"icon,omitempty"`
 	Hidden bool   `json:"hidden,omitempty"`
 	SaveTo string `json:"saveTo,omitempty"`
+	Shared bool   `json:"shared,omitempty"`
+	Owner  string `json:"owner,omitempty"`
+	Server bool   `json:"server,omitempty"`
 }
 
 // Settings are the device's, following its signals.
 func (d *Device) Settings() DeviceSettings {
 	return DeviceSettings{ID: d.ID, Host: d.Host, OS: d.OS.String(), Addr: d.Addr,
-		Nick: d.Nick.Get(), Icon: d.Icon.Get(), Hidden: !d.Shown.Get(), SaveTo: d.SaveTo.Get()}
+		Nick: d.Nick.Get(), Icon: d.Icon.Get(), Hidden: !d.Shown.Get(), SaveTo: d.SaveTo.Get(),
+		Shared: d.Shared, Owner: d.Owner, Server: d.Kind == Server}
 }
 
 // DeviceFrom makes a device as kept, offline until Tailscale says.
@@ -186,6 +202,10 @@ func DeviceFrom(s DeviceSettings) *Device {
 	d.Icon.Set(s.Icon)
 	d.Shown.Set(!s.Hidden)
 	d.SaveTo.Set(s.SaveTo)
+	d.Shared, d.Owner = s.Shared, s.Owner
+	if s.Server {
+		d.Kind = Server
+	}
 	return d
 }
 

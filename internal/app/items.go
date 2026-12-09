@@ -95,8 +95,9 @@ func (st *State) Landing() string {
 // anything can. Images and text go in the clipboard itself; files and
 // folders land in a hidden folder on the other side and paste as cut
 // (package clipstage).
+// A server (voiddrop serve) has no clipboard.
 func (st *State) ClipOnlyAllowed() bool {
-	return len(st.Items.Get()) > 0
+	return len(st.Items.Get()) > 0 && st.Target.Get().Kind != model.Server
 }
 
 // ToClipboard reports whether the send goes to the clipboard alone.

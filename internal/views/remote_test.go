@@ -141,8 +141,69 @@ func TestSyncPeers(t *testing.T) {
 	if msg := st.AddDevice("removed-pc"); msg != "" || len(st.Devices.Peek()) != 3 {
 		t.Errorf("add back: %q", msg)
 	}
-	if msg := st.AddDevice("alex-laptop"); msg == "" {
-		t.Error("added another account's device")
+	// Another account's device can be added by name too, as shared.
+	if msg := st.AddDevice("alex-laptop"); msg != "" || !st.Devices.Peek()[3].Shared {
+		t.Errorf("add another account's: %q", msg)
+	}
+}
+
+func TestSharedAndTaggedDevices(t *testing.T) {
+	st, tt := start(t)
+	st.UseDeviceSettings(nil, nil)
+	nodes := []tailnet.Node{
+		{ID: "nDesk", Name: "seth-desktop", OS: "linux", IPv4: "100.64.0.6", Online: true, UserID: 7},
+		{ID: "nSrv", Name: "ras-server", OS: "linux", IPv4: "100.64.0.8", Online: true, UserID: 1, Tagged: true},
+		{ID: "nAlex", Name: "alex-laptop", OS: "windows", IPv4: "100.64.0.9", Online: true, UserID: 9, Owner: "Alex"},
+		{ID: "nBo", Name: "bo-phone", OS: "android", IPv4: "100.64.0.10", Online: true, UserID: 10, Owner: "Bo"},
+	}
+	st.SyncPeersWith(7, nodes, map[string]receiver.Hello{
+		"nDesk": {App: "VoidDrop"},
+		"nSrv":  {App: "VoidDrop", Headless: true},
+		"nAlex": {App: "VoidDrop"},
+	})
+	settle(tt)
+	byHost := map[string]*model.Device{}
+	var hosts []string
+	for _, d := range st.Devices.Peek() {
+		byHost[d.Host] = d
+		hosts = append(hosts, d.Host)
+	}
+	// Bo's phone runs no VoidDrop: not listed.
+	if !slices.Equal(hosts, []string{"seth-desktop", "ras-server", "alex-laptop"}) {
+		t.Fatalf("devices %v", hosts)
+	}
+	srv, alex := byHost["ras-server"], byHost["alex-laptop"]
+	if srv.Kind != model.Server || srv.ShownIcon() != model.IconServer || !srv.Shared {
+		t.Errorf("server: kind %v icon %v shared %v", srv.Kind, srv.ShownIcon(), srv.Shared)
+	}
+	if !alex.Shared || alex.Owner != "Alex" || ui.Untrack(alex.CanBrowse) || byHost["seth-desktop"].Shared {
+		t.Errorf("alex: shared %v owner %q", alex.Shared, alex.Owner)
+	}
+	if !tt.HasText("Alex") {
+		t.Errorf("owner not shown: %q", tt.Texts())
+	}
+	shot(t, tt, "shared-devices")
+	// A tagged server that counts me as its owner is mine to browse.
+	st.SyncPeersWith(7, nodes, map[string]receiver.Hello{"nSrv": {App: "VoidDrop", Headless: true, Yours: true}})
+	if srv.Shared || !ui.Untrack(srv.CanBrowse) {
+		t.Error("my own tagged server is someone else's")
+	}
+	st.SyncPeersWith(7, nodes, map[string]receiver.Hello{"nSrv": {App: "VoidDrop", Headless: true}})
+	// Kept between launches, the server and Alex's laptop stay what they
+	// are while offline.
+	var kept []model.DeviceSettings
+	for _, d := range st.Devices.Peek() {
+		kept = append(kept, d.Settings())
+	}
+	st.UseDeviceSettings(kept, nil)
+	st.SyncPeersWith(7, nodes, nil)
+	for _, d := range st.Devices.Peek() {
+		if d.Host == "ras-server" && (d.Kind != model.Server || d.Online.Peek()) {
+			t.Error("offline server forgot it's a server")
+		}
+		if d.Host == "alex-laptop" && (!d.Shared || d.Owner != "Alex") {
+			t.Error("alex's laptop forgot it's shared")
+		}
 	}
 }
 

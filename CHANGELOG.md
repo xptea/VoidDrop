@@ -2,6 +2,12 @@
 
 Each version's section is what the update window shows.
 
+## 0.2.0
+
+- Devices other people share with you, and tagged devices, show up once VoidDrop runs on them. Other people's devices are marked with whose they are.
+- VoidDrop for servers: run it on a Linux VPS or Raspberry Pi with no screen. It shows up in the app as a server.
+- Opening VoidDrop again shows the window that's already open instead of starting a second copy.
+
 ## 0.1.4
 
 - A new pink icon.

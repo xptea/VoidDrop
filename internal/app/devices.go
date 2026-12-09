@@ -144,15 +144,13 @@ func (st *State) AddDevice(typed string) string {
 		for _, n := range st.lastNodes {
 			if strings.EqualFold(n.Name, t) || strings.EqualFold(n.HostName, t) || n.IPv4 == t {
 				delete(st.removed, n.ID)
-				os := model.OSOf(n.OS)
-				d := model.NewDevice(n.Name, n.IPv4, model.KindOf(os), os, false)
-				d.ID = n.ID
+				d := newDevice(n, st.lastSelf, nil)
 				st.Devices.Set(append(slices.Clone(st.Devices.Peek()), d))
 				st.SavePrefs()
 				return ""
 			}
 		}
-		return "None of your devices on Tailscale is " + t + "."
+		return "No device on your Tailscale is " + t + "."
 	}
 	host, addr := t, ""
 	if strings.Count(t, ".") == 3 && strings.Trim(t, "0123456789.") == "" {

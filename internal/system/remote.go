@@ -93,7 +93,7 @@ func (Remote) RenameFolder(ctx context.Context, addr, from, to string) error {
 // peersEvery is how often the devices are read again.
 const peersEvery = 10 * time.Second
 
-// StartPeers keeps the devices those of my account on Tailscale, online
+// StartPeers keeps the devices those of Tailscale VoidDrop lists, online
 // while VoidDrop on them answers, until VoidDrop quits.
 func StartPeers(st *app.State) {
 	wake := make(chan struct{}, 1)
@@ -130,20 +130,22 @@ func syncPeers(st *app.State) bool {
 			st.SyncPeers(0, nil, nil)
 		})
 	}
-	running := probe(status.UserID, nodes)
+	hellos := probe(nodes)
 	return st.Post(func() {
 		st.Net.Status.Set(status)
-		st.SyncPeers(status.UserID, nodes, running)
+		st.SyncPeersWith(status.UserID, nodes, hellos)
 	})
 }
 
-// probe asks VoidDrop on each of my devices online whether it runs.
-func probe(self int64, nodes []tailnet.Node) map[string]bool {
-	running := map[string]bool{}
+// probe asks each device online whether VoidDrop runs on it, and what it
+// says of itself: my devices, and those of other accounts and tagged ones,
+// which VoidDrop lists only when it runs on them.
+func probe(nodes []tailnet.Node) map[string]receiver.Hello {
+	hellos := map[string]receiver.Hello{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, n := range nodes {
-		if n.UserID != self || !n.Online || n.IPv4 == "" {
+		if !n.Online || n.IPv4 == "" {
 			continue
 		}
 		wg.Go(func() {
@@ -152,11 +154,11 @@ func probe(self int64, nodes []tailnet.Node) map[string]bool {
 			cancel()
 			if err == nil && h.App == "VoidDrop" {
 				mu.Lock()
-				running[n.ID] = true
+				hellos[n.ID] = h
 				mu.Unlock()
 			}
 		})
 	}
 	wg.Wait()
-	return running
+	return hellos
 }

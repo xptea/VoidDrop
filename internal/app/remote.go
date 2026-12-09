@@ -37,11 +37,25 @@ type SendPlan struct {
 	Clip map[model.ItemKind]bool
 }
 
-// SyncPeers makes the devices those of my account on the tailnet: self
-// is the account, nodes the other devices, and running those whose
-// VoidDrop answers. Devices keep what the user set; those gone from the
-// tailnet go, and those the user removed stay away.
+// SyncPeers makes the devices those of my account on the tailnet, and
+// the others VoidDrop runs on: self is the account, nodes the other
+// devices, and running those whose VoidDrop answers.
 func (st *State) SyncPeers(self int64, nodes []tailnet.Node, running map[string]bool) {
+	hellos := map[string]receiver.Hello{}
+	for id, ok := range running {
+		if ok {
+			hellos[id] = receiver.Hello{App: "VoidDrop"}
+		}
+	}
+	st.SyncPeersWith(self, nodes, hellos)
+}
+
+// SyncPeersWith is SyncPeers with what VoidDrop on each device answered.
+// The devices are those of my account; those of other accounts, shared
+// with me, and tagged ones, such as servers, once VoidDrop answers on
+// them. Devices keep what the user set; those gone from the tailnet go,
+// and those the user removed stay away.
+func (st *State) SyncPeersWith(self int64, nodes []tailnet.Node, hellos map[string]receiver.Hello) {
 	if self == 0 {
 		// Tailscale isn't up: the devices are as they were, offline.
 		for _, d := range st.Devices.Peek() {
@@ -57,28 +71,28 @@ func (st *State) SyncPeers(self int64, nodes []tailnet.Node, running map[string]
 			byID[d.ID] = d
 		}
 	}
-	mine := map[string]tailnet.Node{}
+	st.lastSelf = self
+	st.lastNodes = map[string]tailnet.Node{}
+	listed := map[string]tailnet.Node{}
 	for _, n := range nodes {
-		if n.UserID == self && self != 0 && !n.Tagged {
-			mine[n.ID] = n
+		st.lastNodes[n.ID] = n
+		_, answers := hellos[n.ID]
+		if isMine(self, n) || answers || byID[n.ID] != nil {
+			listed[n.ID] = n
 		}
 	}
-	st.lastNodes = mine
 	var list []*model.Device
 	for _, d := range st.Devices.Peek() {
-		if n, ok := mine[d.ID]; ok {
-			updateDevice(d, n, running[n.ID])
+		if n, ok := listed[d.ID]; ok {
+			updateDevice(d, n, self, hellos)
 			list = append(list, d)
 		}
 	}
 	for _, n := range nodes {
-		if _, ok := mine[n.ID]; !ok || byID[n.ID] != nil || st.removed[n.ID] {
+		if _, ok := listed[n.ID]; !ok || byID[n.ID] != nil || st.removed[n.ID] {
 			continue
 		}
-		os := model.OSOf(n.OS)
-		d := model.NewDevice(n.Name, n.IPv4, model.KindOf(os), os, running[n.ID])
-		d.ID = n.ID
-		list = append(list, d)
+		list = append(list, newDevice(n, self, hellos))
 	}
 	if !slices.Equal(list, st.Devices.Peek()) {
 		st.Devices.Set(list)
@@ -86,11 +100,32 @@ func (st *State) SyncPeers(self int64, nodes []tailnet.Node, running map[string]
 	st.KeepTarget()
 }
 
-func updateDevice(d *model.Device, n tailnet.Node, running bool) {
+// isMine reports whether n is a device of my account, rather than another
+// account's or a tagged one.
+func isMine(self int64, n tailnet.Node) bool { return self != 0 && n.UserID == self && !n.Tagged }
+
+func newDevice(n tailnet.Node, self int64, hellos map[string]receiver.Hello) *model.Device {
+	os := model.OSOf(n.OS)
+	d := model.NewDevice(n.Name, n.IPv4, model.KindOf(os), os, false)
+	d.ID = n.ID
+	updateDevice(d, n, self, hellos)
+	return d
+}
+
+func updateDevice(d *model.Device, n tailnet.Node, self int64, hellos map[string]receiver.Hello) {
 	d.Host, d.Addr = n.Name, n.IPv4
 	d.OS = model.OSOf(n.OS)
-	d.Kind = model.KindOf(d.OS)
-	d.Online.Set(running)
+	h, answers := hellos[n.ID]
+	switch {
+	case answers && h.Headless:
+		d.Kind = model.Server
+	case answers || d.Kind != model.Server:
+		// A server stays one while it doesn't answer.
+		d.Kind = model.KindOf(d.OS)
+	}
+	// A tagged server I own says so: it lets me choose its folders.
+	d.Shared, d.Owner = !isMine(self, n) && !(answers && h.Yours), n.Owner
+	d.Online.Set(answers)
 	d.Checking.Set(false)
 }
 
@@ -136,7 +171,7 @@ func (st *State) removedIDs() []string {
 // destRel is where the send lands on d, as a folder under its home.
 func (st *State) destRel(d *model.Device) string {
 	switch {
-	case d.Kind == model.Phone:
+	case d.Kind == model.Phone, d.Shared:
 		return ""
 	case ui.Untrack(st.ToFolder):
 		return model.RelPath(st.Folder.Peek())
