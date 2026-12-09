@@ -2,6 +2,11 @@
 
 Each version's section is what the update window shows.
 
+## 0.1.3
+
+- Fixed: on Windows, a terminal window flashed up every few seconds.
+- Fixed: a send could stay stuck on "Sending" after everything had arrived.
+
 ## 0.1.2
 
 - Press Enter to send when you have files, images or text queued in the drop zone.
