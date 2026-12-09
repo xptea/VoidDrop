@@ -2,6 +2,11 @@
 
 Each version's section is what the update window shows.
 
+## 0.1.4
+
+- A new pink icon.
+- Fixed: on Windows, "Check again" didn't notice Tailscale once it was installed, until VoidDrop restarted.
+
 ## 0.1.3
 
 - Fixed: on Windows, a terminal window flashed up every few seconds.

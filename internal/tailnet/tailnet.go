@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -51,15 +52,38 @@ type raw struct {
 	CurrentTailnet *struct{ Name string }
 }
 
-// command is the tailscale command, which macOS keeps in its app.
+// command is the tailscale command: on the PATH, or where Tailscale's
+// installer puts it. VoidDrop looks there too because its PATH is the one
+// it started with: on Windows, installing Tailscale while VoidDrop runs
+// adds it to the PATH of programs started later, and "Check again" never
+// found it until VoidDrop restarted.
 func command() string {
 	if p, err := exec.LookPath("tailscale"); err == nil {
 		return p
 	}
-	if runtime.GOOS == "darwin" {
-		return "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+	for _, p := range installedAt() {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
 	}
 	return "tailscale"
+}
+
+// installedAt is where Tailscale's installer puts the command.
+func installedAt() []string {
+	switch runtime.GOOS {
+	case "darwin":
+		return []string{"/Applications/Tailscale.app/Contents/MacOS/Tailscale"}
+	case "windows":
+		var at []string
+		for _, env := range []string{"ProgramW6432", "ProgramFiles"} {
+			if dir := os.Getenv(env); dir != "" {
+				at = append(at, filepath.Join(dir, "Tailscale", "tailscale.exe"))
+			}
+		}
+		return append(at, `C:\Program Files\Tailscale\tailscale.exe`)
+	}
+	return []string{"/usr/bin/tailscale", "/usr/local/bin/tailscale", "/usr/sbin/tailscale"}
 }
 
 // tailscale runs the tailscale command with args and returns its output.
