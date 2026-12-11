@@ -47,6 +47,7 @@ func main() {
 	st.Net.Receiving.Set(!prefs.PauseReceiving)
 	st.UseLook(prefs.Theme, prefs.Accent)
 	st.UseClipboard(prefs.Clipboard)
+	st.UseQuickPastePrefs(prefs.QuickPaste)
 	st.ReadTailnet = tailnet.Read
 	demo := system.DemoMode()
 	if demo {
@@ -128,6 +129,8 @@ func main() {
 			// Started at login, it waits in the tray unless asked to show.
 			Hidden: hidden,
 		})
+		// Super+Shift+V, from any app: Quick Paste.
+		system.UseQuickPaste(st, ui.View(views.QuickPopup(st)))
 		st.Win.OnClose(func(e *mygo.CloseEvent) {
 			if st.HasTray && !quitting {
 				e.PreventDefault()

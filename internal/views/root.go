@@ -23,6 +23,9 @@ func Root(st *app.State) func() {
 		ui.Current().Post(st.ReadNet)
 		ui.Shortcut(ui.Cmd, ui.KeyV, st.Paste)
 		ui.Shortcut(0, ui.KeyEnter, func() {
+			if st.Quick.Open.Peek() {
+				return // Quick Paste sends with a click on a computer
+			}
 			if st.SettingsOpen.Peek() || st.Picker.Open.Peek() || st.ViewerOpen.Peek() || st.AskOpen.Peek() {
 				return
 			}
@@ -67,6 +70,15 @@ func Root(st *app.State) func() {
 		ui.Watch(st.ClipboardPrefs, func(now, was app.ClipboardPrefs) {
 			if now != was {
 				st.SavePrefs()
+			}
+		})
+		// Quick Paste's settings: kept, and its shortcut bound anew.
+		ui.Watch(st.QuickPastePrefs, func(now, was app.QuickPastePrefs) {
+			if now != was {
+				st.SavePrefs()
+				if st.Quick.Rebind != nil {
+					st.Quick.Rebind()
+				}
 			}
 		})
 		// What is set for each device is kept, as it changes.

@@ -35,30 +35,44 @@ func (st *State) AddPaths(paths []string) {
 
 // Paste takes files, an image or text from the clipboard. It runs in the
 // window's handlers, which have its clipboard.
-func (st *State) Paste() {
-	data := ui.Current().Clipboard().Data(transfer.FileList, transfer.PNG, transfer.Text)
+func (st *State) Paste() { st.PasteFrom(ui.Current()) }
+
+// PasteFrom takes files, an image or text from the clipboard of the
+// window of c.
+func (st *State) PasteFrom(c *ui.Context) {
+	if !st.pasteFrom(c) {
+		st.Status.Set(nothingToPaste)
+	}
+}
+
+const nothingToPaste = "Nothing to paste. Copy a file, image or text first."
+
+// pasteFrom takes what is on the clipboard of the window of c, and reports
+// whether there was anything.
+func (st *State) pasteFrom(c *ui.Context) bool {
+	data := c.Clipboard().Data(transfer.FileList, transfer.PNG, transfer.Text)
 	if files, err := data.Files(); err == nil && len(files) > 0 {
 		st.AddPaths(files)
-		return
+		return true
 	}
 	if png, err := data.Read(transfer.PNG); err == nil && len(png) > 0 {
 		path, err := model.SavePastedImage(png)
 		if err != nil {
 			st.Status.Set("Couldn't keep the pasted image: " + err.Error())
-			return
+			return true
 		}
 		st.nextID++
 		it := model.ItemFromPath(st.nextID, path)
 		it.Name = "Pasted image.png"
 		st.Add(it)
-		return
+		return true
 	}
 	if text, err := data.Read(transfer.Text); err == nil && len(text) > 0 {
 		st.nextID++
 		st.Add(model.TextItemOf(st.nextID, string(text)))
-		return
+		return true
 	}
-	st.Status.Set("Nothing to paste. Copy a file, image or text first.")
+	return false
 }
 
 // Remove takes an item off the stack.
@@ -188,12 +202,17 @@ func (st *State) FinishSend() {
 	// The phase first, so the cards leave as sent ones do.
 	st.Phase.Set(Sent)
 	st.Items.Set(rest)
+	if st.Quick.gone {
+		st.SentShown() // Quick Paste's popup went while it sent
+	}
 }
 
 // SentShown goes back to dropping once the window has shown the send.
 func (st *State) SentShown() {
 	if st.Phase.Peek() == Sent {
 		st.Phase.Set(Idle)
+		// Quick Paste is done once it has shown the send.
+		st.quickSent()
 	}
 }
 

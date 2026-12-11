@@ -101,6 +101,9 @@ func prompt(st *app.State, over *ui.Signal[bool]) {
 		return s.Of(s.Y(0), s.Scale(1), s.TextColor(s.Palette.TextMuted))
 	}))
 	ui.Text(func() string {
+		if st.Quick.Open.Get() {
+			return "Nothing pasted yet"
+		}
 		if n := st.Target.Get().Name(); n != "" {
 			return "Drop files for " + n
 		}

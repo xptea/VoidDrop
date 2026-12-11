@@ -57,6 +57,8 @@ type Prefs struct {
 	Accent string `json:"accent,omitempty"`
 	// Clipboard are the Sending page's clipboard switches.
 	Clipboard *ClipboardPrefs `json:"clipboard,omitempty"`
+	// QuickPaste are Quick Paste's settings.
+	QuickPaste *QuickPastePrefs `json:"quickPaste,omitempty"`
 	// LastTarget is the ID of the device the user last chose to send to.
 	LastTarget string `json:"lastTarget,omitempty"`
 }
@@ -140,6 +142,7 @@ func (st *State) SavePrefs() {
 		return
 	}
 	clip := ui.Untrack(st.ClipboardPrefs)
+	quick := ui.Untrack(st.QuickPastePrefs)
 	if err := st.Platform.SavePrefs(Prefs{
 		OpenWindowAtLogin: st.Sys.OpenWindow.Peek(),
 		PauseReceiving:    !st.Net.Receiving.Peek(),
@@ -149,6 +152,7 @@ func (st *State) SavePrefs() {
 		Theme:             string(st.Look.Mode.Peek()),
 		Accent:            st.Look.Accent.Peek(),
 		Clipboard:         &clip,
+		QuickPaste:        &quick,
 		LastTarget:        st.savedTarget,
 	}); err != nil {
 		log.Print("save prefs: ", err)

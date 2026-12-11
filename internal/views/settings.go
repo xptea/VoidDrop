@@ -27,7 +27,7 @@ var (
 	iconChoice    = s.Of(s.Width(34), s.Height(34), s.Padding(0), s.Radius(8), s.BorderWidth(1),
 		s.BorderColor(s.Transparent), s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	iconChosen   = s.Of(iconChoice, s.BorderColor(theme.Accent), s.Background(theme.Accent.Alpha(0.14)))
-	settingsBody = s.Of(s.Height(300), s.Gap(10))
+	settingsBody = s.Of(s.Height(340), s.Gap(10))
 	// A setting that turns on and off: a click anywhere on its line flips
 	// it, and the line lights up under the pointer.
 	toggleRow = s.Of(s.Gap(10), s.Align(s.Center), s.Height(38), s.PaddingX(8), s.MarginX(-8), s.Radius(8),
@@ -321,7 +321,7 @@ func subToggle(text, label string, on *ui.Signal[bool]) {
 		})
 }
 
-// systemPage is starting with the computer, and the version.
+// systemPage is starting with the computer, Quick Paste, and the version.
 func systemPage(st *app.State) {
 	sys := st.Sys
 	ui.Text("Startup").Style(section)
@@ -331,6 +331,8 @@ func systemPage(st *app.State) {
 			subToggle("Open the window", "Open the window", sys.OpenWindow)
 		})
 	})
+
+	quickPasteSettings(st)
 
 	ui.Text("Version").Style(section, s.MarginTop(10))
 	ui.Row().Style(settingLine).Children(func() {
@@ -346,6 +348,21 @@ func systemPage(st *app.State) {
 				Style(theme.AccentButton).OnClick(st.CheckForUpdates)
 		}, func() {
 			ui.Button("Check for updates").OnClick(st.CheckForUpdates)
+		})
+	})
+}
+
+// quickPasteSettings turn Quick Paste on and off, and set its shortcut.
+func quickPasteSettings(st *app.State) {
+	q := &st.Quick
+	ui.Text("Quick Paste").Style(section, s.MarginTop(10))
+	ui.Column().Style(s.Gap(2)).Children(func() {
+		toggleLine(icons.Copy, "Open Quick Paste with a shortcut", "Quick Paste", q.Enabled)
+		ui.Show(q.Enabled, func() {
+			ui.Row().Style(subOption).Children(func() {
+				ui.Text("Shortcut").Style(s.Grow(1), s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				ui.ShortcutRecorder(q.Keys).Label("Quick Paste shortcut").Style(s.Width(170))
+			})
 		})
 	})
 }

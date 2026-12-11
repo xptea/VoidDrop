@@ -107,6 +107,8 @@ type State struct {
 
 	Picker Picker
 
+	Quick QuickPaste // the window the global shortcut opens
+
 	ViewerOpen *ui.Signal[bool] // an image of the stack shows big
 	Viewing    *ui.Signal[int]  // the ID of the item it shows
 
@@ -189,5 +191,6 @@ func New() *State {
 		Viewing:    ui.NewSignal(0),
 		Status:     ui.NewSignal(""),
 		Trusts:     newTrusts(),
+		Quick:      newQuickPaste(),
 	}
 }
