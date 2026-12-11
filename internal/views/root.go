@@ -34,7 +34,7 @@ func Root(st *app.State) func() {
 		if st.DemoAsk != nil {
 			ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyA, st.DemoAsk)
 		}
-		demoTransfer(st)
+		sentMoment(st, false)
 		// System settings take effect as they change.
 		ui.Watch(st.Sys.StartAtLogin.Get, func(on, was bool) {
 			if on != was {

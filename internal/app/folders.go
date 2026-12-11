@@ -164,9 +164,10 @@ func (st *State) FinishRename(old, name string) {
 	}
 	p.Expanded.Replace(open...)
 	p.Pick.Set(model.MovedPath(p.Pick.Peek(), old, np))
-	st.Folder.Set(model.MovedPath(st.Folder.Peek(), old, np))
-	for _, d := range st.Devices.Peek() {
-		d.SaveTo.Set(model.MovedPath(d.SaveTo.Peek(), old, np))
+	d := st.pickerDevice()
+	d.SaveTo.Set(model.MovedPath(d.SaveTo.Peek(), old, np))
+	if st.Target.Peek() == d {
+		st.Folder.Set(model.MovedPath(st.Folder.Peek(), old, np))
 	}
 }
 

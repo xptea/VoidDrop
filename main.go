@@ -129,7 +129,7 @@ func main() {
 			// Started at login, it waits in the tray unless asked to show.
 			Hidden: hidden,
 		})
-		// Super+Shift+Z, from any app: Quick Paste.
+		// Register the global Quick Paste shortcut.
 		system.UseQuickPaste(st, ui.View(views.QuickPopup(st)), views.QuickPopupW, views.QuickPopupH)
 		st.Win.OnClose(func(e *mygo.CloseEvent) {
 			if st.HasTray && !quitting {

@@ -56,15 +56,8 @@ func (st *State) pasteFrom(c *ui.Context) bool {
 		return true
 	}
 	if png, err := data.Read(transfer.PNG); err == nil && len(png) > 0 {
-		path, err := model.SavePastedImage(png)
-		if err != nil {
-			st.Status.Set("Couldn't keep the pasted image: " + err.Error())
-			return true
-		}
 		st.nextID++
-		it := model.ItemFromPath(st.nextID, path)
-		it.Name = "Pasted image.png"
-		st.Add(it)
+		st.Add(model.PastedImage(st.nextID, png))
 		return true
 	}
 	if text, err := data.Read(transfer.Text); err == nil && len(text) > 0 {
@@ -152,7 +145,9 @@ func (st *State) Send() {
 	st.Progress.Set(0)
 	st.Phase.Set(Sending)
 	st.startMoving(demoBytes(its))
-	if st.Transport != nil {
+	if st.Demo() {
+		st.sendDemo(len(its))
+	} else {
 		st.sendReal(d, slices.Clone(its))
 	}
 }

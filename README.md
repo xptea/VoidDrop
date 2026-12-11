@@ -21,10 +21,10 @@ VoidDrop sends files, folders, images and text between your own computers. Pick 
 ## Features
 
 - **Drop, paste or pick.** Drag files and folders in, or press Ctrl+V (⌘V on a Mac) to paste files, an image or text. Click an image to see it big. Hover the stack to fan it out, and scroll to turn through everything you've added.
-- **Quick Paste.** Press Super+Shift+Z (Win+Shift+Z on Windows, ⌃⌘Z on a Mac) in any app: what you copied pops up at the bottom of the screen, and a click on one of your computers puts it on that computer's clipboard. Change the shortcut or turn it off in **Settings → System**.
+- **Quick Paste.** Press Control+Shift+Z (⌃⇧Z) on a Mac, Win+Shift+Z on Windows, or Super+Shift+Z on Linux. What you copied pops up at the bottom of the screen. Click a computer to put it on that computer's clipboard. Change the shortcut or turn it off in **Settings → System**.
 - **See it go.** While a send runs, VoidDrop shows about how long is left; hover that for the speed and how much remains. Hover Send to cancel.
 - **Choose where it lands.** Sends go to Downloads unless you pick another folder. You can browse the other computer's real folders, make new ones and rename them. Each device can have its own default save location.
-- **Straight to the clipboard.** Images and text can also go on the other computer's clipboard. With **Clipboard only**, nothing is saved: files and folders are held in a hidden folder and paste as a move, so they never take space twice.
+- **Straight to the clipboard.** With **Clipboard only**, a single image or text snippet goes directly onto the other computer's clipboard. Files, folders and multi-item sends are held in a hidden folder so you can paste everything together. Text in a multi-item send becomes a `.txt` file. In Finder, use ⌘V to copy the files or ⌥⌘V to move them.
 - **Your devices, found for you.** The devices of your Tailscale account show up on their own, and so do devices shared with you or tagged, once VoidDrop runs on them. A device shows as online while VoidDrop runs on it. Rename devices, change their icons, reorder, hide or remove them.
 - **Lives in the tray.** Closing the window keeps VoidDrop ready in the tray (on desktops without one, closing quits). It starts at login unless you turn that off, and can start without opening its window.
 - **Fits your desktop.** Light, dark or follow the system, with a choice of accent colors. The window keeps your system's own window buttons, on whichever side they go.

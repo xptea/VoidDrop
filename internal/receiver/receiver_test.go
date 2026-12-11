@@ -218,6 +218,20 @@ func TestClipboardOnly(t *testing.T) {
 	}
 }
 
+func TestInterruptedClipboardTransfer(t *testing.T) {
+	rg := newRig(t, nil)
+	req := httptest.NewRequest("POST", "/v1/files?only=1", strings.NewReader("incomplete archive"))
+	req.RemoteAddr = "100.64.0.2:4000"
+	rec := httptest.NewRecorder()
+	rg.srv.Handler().ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK || len(rg.clip.data) != 0 {
+		t.Fatal("incomplete transfer was offered on the clipboard")
+	}
+	if entries, err := os.ReadDir(rg.srv.Stage.Dir); err != nil || len(entries) != 0 {
+		t.Errorf("stage after failure: %v, %v", entries, err)
+	}
+}
+
 func TestOtherAccountAsksOnce(t *testing.T) {
 	release := make(chan struct{})
 	rg := newRig(t, func() (bool, error) { <-release; return true, nil })

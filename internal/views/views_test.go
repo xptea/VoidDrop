@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -256,7 +257,13 @@ func TestPickerPathBarNewFolderAndRename(t *testing.T) {
 	if model.FindFolder(p.Tree.Peek(), "Home/Projects/game/music") == nil || p.Pick.Peek() != "Home/Projects/game/music" {
 		t.Errorf("rename: pick %q", p.Pick.Peek())
 	}
+	other := st.Devices.Peek()[0]
+	other.SaveTo.Set("Home/Projects/game")
+	st.Target.Peek().SaveTo.Set("Home/Projects/game")
 	st.FinishRename("Home/Projects", "code")
+	if other.SaveTo.Peek() != "Home/Projects/game" || st.Target.Peek().SaveTo.Peek() != "Home/code/game" {
+		t.Error("rename must update the saved folder only on the selected device")
+	}
 	if model.FindFolder(p.Tree.Peek(), "Home/code/game/music") == nil {
 		t.Error("renaming a folder didn't move what it holds")
 	}
@@ -581,7 +588,11 @@ func TestThisComputer(t *testing.T) {
 		tt.Advance(20 * time.Millisecond)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("Tailscale is off") || !tt.HasText("sudo tailscale up") {
+	instructions := "Open the Tailscale app and connect, then check again."
+	if runtime.GOOS == "linux" {
+		instructions = "sudo tailscale up"
+	}
+	if !tt.HasText("Tailscale is off") || !tt.HasText(instructions) {
 		t.Errorf("stopped: %q", tt.Texts())
 	}
 	shot(t, tt, "settings-this-computer-off")

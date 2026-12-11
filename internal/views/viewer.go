@@ -1,8 +1,6 @@
 package views
 
 import (
-	"os"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -40,7 +38,7 @@ func Viewer(st *app.State) {
 	ui.Dialog(st.ViewerOpen, func(panel ui.Element) {
 		it, ok := st.Viewed()
 		if !ok || it.Preview == nil {
-			st.ViewerOpen.Set(false)
+			ui.Current().Post(func() { st.ViewerOpen.Set(false) })
 			return
 		}
 		pic := bigPicture(it)
@@ -62,7 +60,7 @@ func Viewer(st *app.State) {
 // bigPicture decodes the image again at a size for the viewer: the card's
 // preview is small. It falls back on the preview.
 func bigPicture(it model.Item) *ui.Bitmap {
-	if data, err := os.ReadFile(it.Path); err == nil {
+	if data, err := it.ImageBytes(); err == nil {
 		if b, err := ui.DecodeBitmapScaled(data, viewSide); err == nil {
 			return b
 		}

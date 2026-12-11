@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -94,6 +95,20 @@ func (f *fakeNet) RenameFolder(_ context.Context, _, from, to string) error {
 
 func settle(tt *ui.Tester) {
 	for range 30 {
+		tt.Advance(20 * time.Millisecond)
+	}
+}
+
+// Advancing the test clock alone doesn't guarantee that a background
+// transport goroutine has run or that its result has reached the UI.
+func waitForRemote(t *testing.T, tt *ui.Tester, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !ready() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for the remote operation: %q", tt.Texts())
+		}
+		runtime.Gosched()
 		tt.Advance(20 * time.Millisecond)
 	}
 }
@@ -223,9 +238,7 @@ func TestRealSend(t *testing.T) {
 	st.Add(model.TextItemOf(1, "hello"))
 	settle(tt)
 	click(t, tt, "Send to Seth Desktop")
-	for i := 0; i < 100 && st.Phase.Peek() == app.Sending; i++ {
-		tt.Advance(20 * time.Millisecond)
-	}
+	waitForRemote(t, tt, func() bool { return st.Phase.Peek() != app.Sending })
 	if len(net.sends) != 1 || net.addrs[0] != "100.64.0.6" || net.sends[0].Dest != "Drops" || !net.sends[0].Clip[model.TextItem] {
 		t.Fatalf("sends %+v to %v", net.sends, net.addrs)
 	}
@@ -240,6 +253,7 @@ func TestRealSend(t *testing.T) {
 	st.Add(model.TextItemOf(2, "again"))
 	settle(tt)
 	click(t, tt, "Send to Seth Desktop")
+	waitForRemote(t, tt, func() bool { return st.Phase.Peek() != app.Sending })
 	settle(tt)
 	if st.Phase.Peek() != app.Idle || len(st.Items.Peek()) != 1 || !tt.HasText("Seth Desktop isn't receiving right now") {
 		t.Errorf("failed send: phase %v items %d texts %q", st.Phase.Peek(), len(st.Items.Peek()), tt.Texts())
@@ -252,27 +266,22 @@ func TestRemotePicker(t *testing.T) {
 	st, tt := realStart(t, net)
 	p := &st.Picker
 	st.OpenPicker()
+	waitForRemote(t, tt, func() bool { return model.FindFolder(p.Tree.Peek(), "Home/Projects/game") != nil })
 	settle(tt)
-	if model.FindFolder(p.Tree.Peek(), "Home/Projects") == nil || model.FindFolder(p.Tree.Peek(), "Home/Projects/game") == nil {
-		t.Fatalf("home not read: %q", tt.Texts())
-	}
 	shot(t, tt, "remote-picker")
 	// Opening a folder reads one more level.
 	p.Expanded.Add("Home/Projects/game")
-	settle(tt)
-	if model.FindFolder(p.Tree.Peek(), "Home/Projects/game/assets") == nil {
-		t.Error("game not read")
-	}
+	waitForRemote(t, tt, func() bool { return model.FindFolder(p.Tree.Peek(), "Home/Projects/game/assets") != nil })
 	// A typed path is asked for.
 	p.PathText.Set("~/Pictures/Screenshots")
 	st.GoToPath()
-	settle(tt)
+	waitForRemote(t, tt, func() bool { return p.Pick.Peek() != model.HomePath || p.Err.Peek() != "" })
 	if p.Pick.Peek() != "Home/Pictures/Screenshots" {
 		t.Errorf("pick %q, err %q", p.Pick.Peek(), p.Err.Peek())
 	}
 	p.PathText.Set("~/Nope")
 	st.GoToPath()
-	settle(tt)
+	waitForRemote(t, tt, func() bool { return p.Err.Peek() != "" })
 	if !strings.Contains(p.Err.Peek(), "no folder at ~/Nope") {
 		t.Errorf("err %q", p.Err.Peek())
 	}
@@ -280,7 +289,11 @@ func TestRemotePicker(t *testing.T) {
 	st.NewFolder("Home/Documents")
 	settle(tt)
 	st.FinishRename("Home/Documents/New folder", "Taxes")
-	settle(tt)
+	waitForRemote(t, tt, func() bool {
+		net.mu.Lock()
+		defer net.mu.Unlock()
+		return len(net.renamed) > 0
+	})
 	if !net.dirs["Documents/Taxes"] || net.dirs["Documents/New folder"] {
 		t.Errorf("dirs %v, renamed %v", net.dirs, net.renamed)
 	}

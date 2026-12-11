@@ -20,23 +20,35 @@ type Remote struct{}
 
 func (Remote) Send(ctx context.Context, addr string, its []model.Item, plan app.SendPlan, progress func(done, total int64)) error {
 	var total int64
-	var plain, clipped, only []string
+	var plain, clipped []string
+	var extra []receiver.Attachment
+	// Writing a clipboard once per item would leave only the last one.
+	batch := plan.Only && len(its) > 1
 	for _, it := range its {
 		switch it.Kind {
 		case model.TextItem:
 			total += int64(len(it.Text))
+			if batch {
+				extra = append(extra, receiver.Attachment{Name: "Text.txt", Data: []byte(it.Text)})
+			}
 		case model.ImageItem:
-			if info, err := os.Stat(it.Path); err == nil {
+			if it.PastedPNG != nil {
+				total += int64(len(it.PastedPNG))
+			} else if info, err := os.Stat(it.Path); err == nil {
 				total += info.Size()
+			}
+			if batch {
+				if it.PastedPNG != nil {
+					extra = append(extra, receiver.Attachment{Name: it.Name, Data: it.PastedPNG})
+				} else {
+					plain = append(plain, it.Path)
+				}
 			}
 		default:
 			total += receiver.Size([]string{it.Path})
-			switch {
-			case plan.Only:
-				only = append(only, it.Path)
-			case plan.Clip[it.Kind]:
+			if !plan.Only && plan.Clip[it.Kind] {
 				clipped = append(clipped, it.Path)
-			default:
+			} else {
 				plain = append(plain, it.Path)
 			}
 		}
@@ -48,6 +60,13 @@ func (Remote) Send(ctx context.Context, addr string, its []model.Item, plan app.
 	opts := func(clip bool) receiver.SendOptions {
 		return receiver.SendOptions{Dest: plan.Dest, Only: plan.Only, Clip: clip && !plan.Only}
 	}
+	if batch {
+		_, err := c.SendBatch(ctx, plain, extra, opts(false))
+		if err == nil {
+			progress(total, total)
+		}
+		return err
+	}
 	for _, it := range its {
 		var err error
 		switch it.Kind {
@@ -55,7 +74,7 @@ func (Remote) Send(ctx context.Context, addr string, its []model.Item, plan app.
 			_, err = c.SendText(ctx, it.Text, opts(plan.Clip[model.TextItem]))
 		case model.ImageItem:
 			var data []byte
-			if data, err = os.ReadFile(it.Path); err == nil {
+			if data, err = it.ImageBytes(); err == nil {
 				_, err = c.SendImage(ctx, data, it.Name, opts(plan.Clip[model.ImageItem]))
 			}
 		}
@@ -66,7 +85,7 @@ func (Remote) Send(ctx context.Context, addr string, its []model.Item, plan app.
 	for _, group := range []struct {
 		paths []string
 		clip  bool
-	}{{plain, false}, {clipped, true}, {only, false}} {
+	}{{plain, false}, {clipped, true}} {
 		if len(group.paths) == 0 {
 			continue
 		}

@@ -1,6 +1,7 @@
 package clipstage
 
 import (
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,14 +13,48 @@ import (
 )
 
 // fakeClip is a clipboard holding the last data written.
-type fakeClip struct{ data transfer.Data }
+type fakeClip struct {
+	data    transfer.Data
+	readErr error
+}
 
 func (c *fakeClip) Write(d transfer.Data) error { c.data = d; return nil }
 func (c *fakeClip) ReadFiles() ([]string, error) {
+	if c.readErr != nil {
+		return nil, c.readErr
+	}
 	if len(c.data.Items()) == 0 {
 		return nil, nil
 	}
 	return c.data.Files()
+}
+
+func TestClipboardChangeDuringReceive(t *testing.T) {
+	clip := &fakeClip{}
+	s := &Stager{Dir: t.TempDir(), Clip: clip}
+	batch, err := s.NewBatch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(batch, "notes.txt")
+	if err := os.WriteFile(file, []byte("notes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.ClipboardChanged()
+	if err := s.Offer(batch); err != nil {
+		t.Fatalf("clipboard change interrupted the transfer: %v", err)
+	}
+	clip.readErr = errors.New("clipboard busy")
+	s.ClipboardChanged()
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("lost the file on a transient clipboard error: %v", err)
+	}
+	clip.readErr = nil
+	clip.data = transfer.TextData("new copy")
+	s.ClipboardChanged()
+	if _, err := os.Stat(batch); !os.IsNotExist(err) {
+		t.Error("old files remained after the next copy")
+	}
 }
 
 func TestOfferCutsAndClearsOnChange(t *testing.T) {
@@ -81,8 +116,8 @@ func TestRemoveStaysInsideDir(t *testing.T) {
 	outside := filepath.Join(root, "keep")
 	os.MkdirAll(outside, 0o700)
 	s := &Stager{Dir: filepath.Join(root, "stage")}
-	s.remove(outside)
-	s.remove(filepath.Join(s.Dir, "..", "keep"))
+	s.Discard(outside)
+	s.Discard(filepath.Join(s.Dir, "..", "keep"))
 	if _, err := os.Stat(outside); err != nil {
 		t.Error("remove deleted a folder outside its own")
 	}

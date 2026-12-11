@@ -18,13 +18,14 @@ import (
 // Item is one thing waiting to be sent: a file, a folder, an image or a
 // piece of pasted text.
 type Item struct {
-	ID      int
-	Kind    ItemKind
-	Name    string
-	Path    string     // files, folders and images
-	Text    string     // pasted text
-	Detail  string     // size, count or length, in words
-	Preview *ui.Bitmap // images that decode: the picture on the card
+	ID        int
+	Kind      ItemKind
+	Name      string
+	Path      string     // files, folders and images from disk
+	Text      string     // pasted text
+	PastedPNG []byte     // original clipboard bytes, immutable while on the stack
+	Detail    string     // size, count or length, in words
+	Preview   *ui.Bitmap // images that decode: the picture on the card
 	// Tint is the image's own color, which the send animation fills its
 	// card with; HasTint is false for things with none (the accent then).
 	Tint    s.Color
@@ -128,22 +129,20 @@ func HumanSize(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
-// SavePastedImage writes a pasted PNG to a temporary file, so it can be
-// sent like any other file.
-func SavePastedImage(png []byte) (string, error) {
-	dir := filepath.Join(os.TempDir(), "voiddrop")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+// PastedImage keeps the clipboard snapshot only as long as the item is in use.
+func PastedImage(id int, png []byte) Item {
+	it := Item{ID: id, Kind: ImageItem, Name: "Pasted image.png", PastedPNG: png, Detail: HumanSize(int64(len(png)))}
+	it.Preview, _ = ui.DecodeBitmapScaled(png, previewSide)
+	it.Tint, it.HasTint = TintOf(png)
+	return it
+}
+
+// ImageBytes returns the original image for viewing or sending.
+func (it Item) ImageBytes() ([]byte, error) {
+	if it.PastedPNG != nil {
+		return it.PastedPNG, nil
 	}
-	f, err := os.CreateTemp(dir, "pasted-*.png")
-	if err != nil {
-		return "", err
-	}
-	if _, err := f.Write(png); err != nil {
-		f.Close()
-		return "", err
-	}
-	return f.Name(), f.Close()
+	return os.ReadFile(it.Path)
 }
 
 // TintOf finds the color an image reads as: the average of its pixels,

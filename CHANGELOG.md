@@ -2,6 +2,15 @@
 
 Each version's section is what the update window shows.
 
+## 0.3.2
+
+- Quick Paste is smaller, with just VoidDrop in the title bar. On Mac, the default shortcut is now Control+Shift+Z (⌃⇧Z). Custom shortcuts stay the same.
+- Fixed a crash when reopening Quick Paste during a send. Your items, folder and clipboard settings in the main window are restored when Quick Paste finishes, even if a background send fails.
+- With Clipboard only, you can now paste multiple items together as files. Text snippets become .txt files, and items with the same name get numbered copies.
+- Copying something else during a transfer no longer clears files that are still arriving. Pasted images stay in memory instead of leaving temporary files behind.
+- Renaming a folder on one computer no longer changes the saved destination on another.
+- In the demo, Quick Paste sends now progress and finish even when the main window is hidden.
+
 ## 0.3.1
 
 - Quick Paste's shortcut is now Super+Shift+Z (Win+Shift+Z on Windows, ⌃⌘Z on a Mac): PowerToys and other apps take Win+Shift+V. If you set your own keys, they stay.

@@ -123,8 +123,20 @@ func (c *Client) Hello(ctx context.Context) (Hello, error) {
 
 // SendFiles sends files and folders, whole, as a tar stream.
 func (c *Client) SendFiles(ctx context.Context, paths []string, o SendOptions) (Result, error) {
+	return c.SendBatch(ctx, paths, nil, o)
+}
+
+// Attachment is a file held in memory, such as a clipboard snapshot.
+type Attachment struct {
+	Name string
+	Data []byte
+}
+
+// SendBatch transfers disk files and pasted items in one file list so
+// a single paste can recover all of them.
+func (c *Client) SendBatch(ctx context.Context, paths []string, extra []Attachment, o SendOptions) (Result, error) {
 	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(writeTar(pw, paths, c.Sent)) }()
+	go func() { pw.CloseWithError(writeTar(pw, paths, extra, c.Sent)) }()
 	req, err := http.NewRequestWithContext(ctx, "POST", c.url("/v1/files", o.query()), pr)
 	if err != nil {
 		pr.Close()
@@ -163,11 +175,23 @@ func (c *Client) sendBytes(ctx context.Context, route string, q url.Values, data
 
 // writeTar writes each path, a file or a folder with all it holds, under
 // its own name. Links inside folders are left out.
-func writeTar(w io.Writer, paths []string, sent func(int64)) error {
+func writeTar(w io.Writer, paths []string, extra []Attachment, sent func(int64)) error {
 	tw := tar.NewWriter(w)
+	// Files from different folders and repeated pastes can share a name.
+	// Reserve each top-level name once, including on case-insensitive disks.
+	used := make(map[string]bool)
+	reserve := func(name string) string {
+		ext := filepath.Ext(name)
+		base := strings.TrimSuffix(name, ext)
+		for i := 2; used[strings.ToLower(name)]; i++ {
+			name = fmt.Sprintf("%s (%d)%s", base, i, ext)
+		}
+		used[strings.ToLower(name)] = true
+		return name
+	}
 	for _, p := range paths {
 		p = filepath.Clean(p)
-		parent := filepath.Dir(p)
+		top := reserve(filepath.Base(p))
 		err := filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -179,7 +203,7 @@ func writeTar(w io.Writer, paths []string, sent func(int64)) error {
 			if err != nil {
 				return err
 			}
-			rel, err := filepath.Rel(parent, path)
+			rel, err := filepath.Rel(p, path)
 			if err != nil {
 				return err
 			}
@@ -187,7 +211,7 @@ func writeTar(w io.Writer, paths []string, sent func(int64)) error {
 			if err != nil {
 				return err
 			}
-			h.Name = filepath.ToSlash(rel)
+			h.Name = filepath.ToSlash(filepath.Join(top, rel))
 			if d.IsDir() {
 				h.Name += "/"
 			}
@@ -207,6 +231,15 @@ func writeTar(w io.Writer, paths []string, sent func(int64)) error {
 			return err
 		})
 		if err != nil {
+			return err
+		}
+	}
+	for _, file := range extra {
+		h := &tar.Header{Name: reserve(filepath.Base(file.Name)), Mode: 0o600, Size: int64(len(file.Data))}
+		if err := tw.WriteHeader(h); err != nil {
+			return err
+		}
+		if _, err := (counter{w: tw, sent: sent}).Write(file.Data); err != nil {
 			return err
 		}
 	}

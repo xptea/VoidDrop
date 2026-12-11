@@ -47,9 +47,10 @@ func (st *State) LoadFolder(fp string) {
 // then, if any, with whether fp was there.
 func (st *State) readFolders(fp string, then func(found bool)) {
 	d, tr, c := st.pickerDevice(), st.Transport, st.uiContext()
+	addr := d.Addr
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		infos, err := tr.Folders(ctx, d.Addr, model.RelPath(fp))
+		infos, err := tr.Folders(ctx, addr, model.RelPath(fp))
 		cancel()
 		c.Post(func() {
 			if st.pickerDevice() != d || !st.Picker.Open.Peek() {
@@ -141,16 +142,17 @@ func (st *State) goToRemote(tp, typed string) {
 // folder it was in again when it fails.
 func (st *State) remoteFolderOp(parent string, op func(ctx context.Context, tr Transport, addr string) error) {
 	d, tr, c := st.pickerDevice(), st.Transport, st.uiContext()
+	addr := d.Addr
 	// In order: a folder is made before it is renamed.
 	st.Picker.ops.run(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		err := op(ctx, tr, d.Addr)
+		err := op(ctx, tr, addr)
 		cancel()
 		if err == nil {
 			return
 		}
 		c.Post(func() {
-			if !st.Picker.Open.Peek() {
+			if st.pickerDevice() != d || !st.Picker.Open.Peek() {
 				return
 			}
 			st.Picker.Err.Set("Couldn't change folders on " + d.PeekName() + ".")

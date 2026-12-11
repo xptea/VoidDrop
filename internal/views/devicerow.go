@@ -138,13 +138,18 @@ func sendRing(st *app.State, d *model.Device) {
 		}
 		return 0
 	}, ui.Animation{Duration: 500 * time.Millisecond, Ease: ui.EaseOut})
-	ui.Box().Style(s.Position(s.Absolute), s.Left(-1), s.Top(-1), s.Right(-1), s.Bottom(-1)).
+	ring := ui.Box().Style(s.Position(s.Absolute), s.Left(-1), s.Top(-1), s.Right(-1), s.Bottom(-1)).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			f := fade.Get()
+			f := fade.Peek()
 			if f <= 0.001 {
 				return
 			}
-			p.AnimationFrame()
 			drawRing(p, r, st.Progress.Peek(), f)
 		})
+	ui.Watch(fade.Get, func(_, _ float32) { ring.Repaint() })
+	ui.Watch(st.Progress.Get, func(_, _ float32) {
+		if fade.Peek() > 0 {
+			ring.Repaint()
+		}
+	})
 }

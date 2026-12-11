@@ -61,6 +61,10 @@ func UseQuickPaste(st *app.State, content mygo.Content, w, h int) {
 // tray's menu asks.
 func openQuickPaste(st *app.State, content mygo.Content, w, h int) {
 	q := &st.Quick
+	// A regular send owns the stack until it finishes.
+	if st.Phase.Peek() != app.Idle && !q.Open.Peek() {
+		return
+	}
 	q.Ask()
 	defer tryPasting(q, st)
 	if q.Win != nil && q.Context() != nil {
@@ -76,7 +80,7 @@ func openQuickPaste(st *app.State, content mygo.Content, w, h int) {
 	}
 	area := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
 	opts := mygo.WindowOptions{
-		Title:         "Quick Paste",
+		Title:         "VoidDrop",
 		Frameless:     true,
 		Transparent:   true,
 		DisableShadow: true,

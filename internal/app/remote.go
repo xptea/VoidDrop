@@ -190,7 +190,7 @@ func (st *State) sendReal(d *model.Device, its []model.Item) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	st.cancelSend = cancel
-	tr, c := st.Transport, st.uiContext()
+	tr, c, addr := st.Transport, st.uiContext(), d.Addr
 	var last atomic.Int64
 	progress := func(done, total int64) {
 		// At most about 30 times a second, and always the end.
@@ -201,7 +201,7 @@ func (st *State) sendReal(d *model.Device, its []model.Item) {
 		c.Post(func() { st.SendMoved(done, total) })
 	}
 	go func() {
-		err := tr.Send(ctx, d.Addr, its, plan, progress)
+		err := tr.Send(ctx, addr, its, plan, progress)
 		cancel()
 		c.Post(func() {
 			st.cancelSend = nil
@@ -227,6 +227,9 @@ func (st *State) SendFailed(d *model.Device, err error) {
 	st.Phase.Set(Idle)
 	st.Progress.Set(0)
 	st.sending = nil
+	if st.Quick.gone {
+		st.EndQuickPaste()
+	}
 	st.Status.Set(whyNot(d.PeekName(), err))
 }
 

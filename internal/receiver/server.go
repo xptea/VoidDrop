@@ -247,6 +247,9 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			err = s.Stage.Offer(batch)
 		}
 		if err != nil {
+			if batch != "" {
+				s.Stage.Discard(batch)
+			}
 			fail(w, err)
 			return
 		}

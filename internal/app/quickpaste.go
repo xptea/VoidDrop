@@ -11,7 +11,7 @@ import (
 	"github.com/xptea/voiddrop/internal/model"
 )
 
-// Quick Paste is the popup the global shortcut (Super+Shift+Z) opens over
+// Quick Paste is the popup the global shortcut opens over
 // whatever app is in front: a card that slides up from the bottom of the
 // screen, with the online computers along its top and what was on the
 // clipboard, pasted, under them. Clicking a computer puts it on that
@@ -42,9 +42,12 @@ type QuickPaste struct {
 	ctx       atomic.Pointer[ui.Context] // the popup's, to run its handlers
 	stashed   []model.Item               // the stack as it was before
 	target    *model.Device              // the target as it was
-	asked     bool                       // the shortcut was pressed: open as the popup starts
-	gone      bool                       // the card slid away while a send went on
-	wantPaste bool                       // to paste once the popup has the keyboard
+	dest      Dest
+	folder    string
+	clipOnly  bool
+	asked     bool // the shortcut was pressed: open as the popup starts
+	gone      bool // the card slid away while a send went on
+	wantPaste bool // to paste once the popup has the keyboard
 }
 
 func newQuickPaste() QuickPaste {
@@ -135,6 +138,7 @@ func (q *QuickPaste) TakeAsk() bool {
 func (st *State) StartQuickPaste() {
 	q := &st.Quick
 	q.asked = false
+	q.gone = false
 	q.Shown.Set(true)
 	if st.Phase.Peek() != Idle {
 		return // a send is on its way: the popup shows how it goes
@@ -142,6 +146,7 @@ func (st *State) StartQuickPaste() {
 	if !q.Open.Peek() {
 		q.stashed = slices.Clone(st.Items.Peek())
 		q.target = st.Target.Peek()
+		q.dest, q.folder, q.clipOnly = st.Dest.Peek(), st.Folder.Peek(), st.ClipOnly.Peek()
 		st.Items.Set(nil)
 		st.Status.Set("")
 		q.Open.Set(true)
@@ -245,9 +250,11 @@ func (st *State) EndQuickPaste() {
 		return
 	}
 	st.Items.Set(q.stashed)
-	st.ClipOnly.Set(st.Clipboard.OnlyByDefault(q.stashed))
-	if t := q.target; t != nil && st.has(t) {
+	st.ClipOnly.Set(q.clipOnly)
+	if t := q.target; t != nil && st.has(t) && t.Shown.Peek() {
 		st.choose(t)
+		st.Dest.Set(q.dest)
+		st.Folder.Set(q.folder)
 	}
 	st.Status.Set("")
 	q.stashed, q.target, q.wantPaste, q.gone = nil, nil, false, false
@@ -255,13 +262,11 @@ func (st *State) EndQuickPaste() {
 	q.Open.Set(false)
 }
 
-// QuickPasteKeys is the default shortcut that opens Quick Paste, as an
-// accelerator: Super (the Windows key) with Shift and Z. Not V: Windows
-// apps such as PowerToys take Win+Shift+V. On macOS, where Command+Shift+Z
-// is Redo in every app, it is Control+Command+Z.
+// QuickPasteKeys uses Control on macOS so Command+Shift+Z stays Redo.
+// Elsewhere it avoids Win+Shift+V, which PowerToys uses.
 func QuickPasteKeys() string {
 	if runtime.GOOS == "darwin" {
-		return "Ctrl+Cmd+Z"
+		return "Ctrl+Shift+Z"
 	}
 	return "Super+Shift+Z"
 }

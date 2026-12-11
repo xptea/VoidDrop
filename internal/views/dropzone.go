@@ -50,7 +50,7 @@ func DropZone(st *app.State) {
 		Children(func() {
 			// The album is always there, even empty, so that the first
 			// card drops in as the others do.
-			ui.Column().Style(middle).Children(func() { Album(st, over) })
+			ui.Column().Style(middle).Children(func() { album(st, over, 1) })
 			SendBar(st)
 		})
 	ui.Watch(over.Get, func(bool, bool) { el.Repaint() })

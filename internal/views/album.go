@@ -87,8 +87,8 @@ var (
 	stackX   = [maxCards]float32{0, 14, -14, 22, -22}
 )
 
-// Album draws the stack, and what to do while it is empty.
-func Album(st *app.State, over *ui.Signal[bool]) {
+// album scales the stack independently of its status and time estimate.
+func album(st *app.State, over *ui.Signal[bool], scale float32) {
 	count := func() int { return len(st.Items.Get()) }
 	// back is how many cards the wheel has turned back from the newest,
 	// and turn the way it last turned: -1 back, 1 forward, 0 not.
@@ -118,7 +118,10 @@ func Album(st *app.State, over *ui.Signal[bool]) {
 	lifted := ui.NewSignal(0) // the ID of the card under the pointer
 
 	ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
-		ui.Box().Style(s.Width(stackW), s.Height(cardSide+40)).
+		// Scale paints around the center. Give the unused space back to layout.
+		const stackH = cardSide + 40
+		ui.Box().Style(s.Width(stackW), s.Height(stackH), s.Scale(scale),
+			s.MarginX(stackW*(scale-1)/2), s.MarginY(stackH*(scale-1)/2)).
 			OnHover(func(in bool) {
 				hovered.Set(in)
 				if !in {
@@ -209,14 +212,11 @@ func Album(st *app.State, over *ui.Signal[bool]) {
 func sentMark(st *app.State) {
 	burst := ui.Keyframes([]ui.Keyframe{{Value: 0}, {At: 900 * time.Millisecond, Value: 1, Ease: ui.EaseOut}})
 	ui.Column().Style(sentBox).Children(func() {
-		ui.Box().Style(s.Position(s.Absolute), s.Left(-20), s.Top(-26), s.Width(240), s.Height(240)).
+		sparks := ui.Box().Style(s.Position(s.Absolute), s.Left(-20), s.Top(-26), s.Width(240), s.Height(240)).
 			Draw(func(p *ui.Painter, r ui.Rect) {
-				t := burst.Get()
-				if t < 1 {
-					p.AnimationFrame()
-				}
-				drawBurst(p, r, t)
+				drawBurst(p, r, burst.Peek())
 			})
+		ui.Watch(burst.Get, func(_, _ float32) { sparks.Repaint() })
 		ui.Box().Style(sentCheck).Label("Sent").Children(func() {
 			ui.Icon(icons.Check).Style(s.Width(30), s.Height(30))
 		})

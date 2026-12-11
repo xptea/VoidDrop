@@ -1,11 +1,15 @@
 package system
 
 import (
+	"archive/tar"
 	"context"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -17,6 +21,63 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 )
+
+func TestClipboardOnlyBatch(t *testing.T) {
+	// The receiving clipboard has one selection. All five items must
+	// arrive together, including two files with the same name.
+	got := make(chan map[string]string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/files" || r.URL.Query().Get("only") != "1" {
+			t.Errorf("unexpected clipboard request %s", r.URL)
+			http.Error(w, "expected one file list", http.StatusBadRequest)
+			return
+		}
+		tr := tar.NewReader(r.Body)
+		files := make(map[string]string)
+		for {
+			h, err := tr.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Error(err)
+				http.Error(w, "bad header", http.StatusBadRequest)
+				return
+			}
+			data, err := io.ReadAll(tr)
+			if err != nil {
+				t.Error(err)
+				http.Error(w, "bad file", http.StatusBadRequest)
+				return
+			}
+			files[h.Name] = string(data)
+		}
+		got <- files
+		io.WriteString(w, `{"clipboard":true}`)
+	}))
+	defer srv.Close()
+	var items []model.Item
+	for i, content := range []string{"first", "second"} {
+		path := filepath.Join(t.TempDir(), "notes.txt")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, model.ItemFromPath(i+1, path))
+	}
+	items = append(items, model.TextItemOf(3, "hello"), model.TextItemOf(4, "again"),
+		model.Item{ID: 5, Name: "Pasted image.png", Kind: model.ImageItem, PastedPNG: []byte("image")})
+	err := Remote{}.Send(t.Context(), srv.Listener.Addr().String(), items, app.SendPlan{Only: true}, func(_, _ int64) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"notes.txt": "first", "notes (2).txt": "second", "Text.txt": "hello",
+		"Text (2).txt": "again", "Pasted image.png": "image",
+	}
+	if files := <-got; !reflect.DeepEqual(files, want) {
+		t.Errorf("received %v, want %v", files, want)
+	}
+}
 
 type liveClip struct{ text string }
 

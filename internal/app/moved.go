@@ -99,6 +99,8 @@ func demoBytes(its []model.Item) int64 {
 		switch {
 		case it.Kind == model.TextItem:
 			n += int64(len(it.Text))
+		case it.PastedPNG != nil:
+			n += int64(len(it.PastedPNG))
 		case it.Path != "":
 			if info, err := os.Stat(it.Path); err == nil && !info.IsDir() {
 				n += info.Size()
@@ -112,10 +114,35 @@ func demoBytes(its []model.Item) int64 {
 	return n
 }
 
-// DemoMoved plays a demo send's progress, f from 0 to 1.
-func (st *State) DemoMoved(f float32) {
-	t := st.Moved.Total.Peek()
-	st.SendMoved(int64(float64(f)*float64(t)), t)
+// sendDemo uses a timer on the long-lived window's context. Timers still
+// run when that window is hidden and a Quick Paste popup comes and goes.
+func (st *State) sendDemo(count int) {
+	const ramp = 600 * time.Millisecond
+	duration := min(5*time.Second+time.Duration(count)*600*time.Millisecond, 12*time.Second)
+	c := st.uiContext()
+	start, total := st.Moved.start, st.Moved.Total.Peek()
+	var tick func()
+	tick = func() {
+		if st.Phase.Peek() != Sending || st.Moved.start != start {
+			return // stopped or replaced by another send
+		}
+		elapsed := c.Now().Sub(start)
+		if elapsed >= duration {
+			st.SendMoved(total, total)
+			st.FinishSend()
+			return
+		}
+		// Accelerate briefly, then move at a constant speed.
+		work := elapsed - ramp/2
+		if elapsed < ramp {
+			work = elapsed * elapsed / (2 * ramp)
+		}
+		f := float64(work) / float64(duration-ramp/2)
+		st.SendMoved(int64(f*float64(total)), total)
+		st.Progress.Set(float32(f)) // stay smooth even for one byte of text
+		c.After(time.Second/30, tick)
+	}
+	c.After(time.Second/30, tick)
 }
 
 // now is the window's clock, which a test moves, or the time.

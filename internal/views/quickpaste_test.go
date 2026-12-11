@@ -1,23 +1,27 @@
 package views
 
 import (
+	"bytes"
+	"context"
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xptea/voiddrop/internal/app"
 	"github.com/xptea/voiddrop/internal/model"
 )
 
-// startQuick runs the Quick Paste popup over a screen, as the shortcut
-// opens it.
+// startQuick uses the smaller panel size placed by macOS and Windows.
 func startQuick(t *testing.T) (*app.State, *ui.Tester) {
 	t.Helper()
 	st := app.New()
-	return st, ui.NewTester(QuickPopup(st), 1280, 800)
+	return st, ui.NewTester(QuickPopup(st), QuickPopupW, QuickPopupH)
 }
 
 // quickPaste presses the global shortcut: the popup, made for it, opens
@@ -39,6 +43,9 @@ func TestQuickPasteSendsOnClick(t *testing.T) {
 	writePNG(t, pic)
 	st.AddPaths([]string{pic})
 	desktop := st.Target.Peek()
+	st.Dest.Set(app.ToFolder)
+	st.Folder.Set("Home/Pictures")
+	st.ClipOnly.Set(true)
 
 	tt.SetClipboard("hello from quick paste")
 	quickPaste(tt, st)
@@ -59,9 +66,16 @@ func TestQuickPasteSendsOnClick(t *testing.T) {
 	if st.Phase.Peek() != app.Sending || st.Target.Peek().PeekName() != "Seth Laptop" {
 		t.Fatalf("click didn't send to the laptop: phase %v, target %q", st.Phase.Peek(), st.Target.Peek().PeekName())
 	}
-	tt.Advance(300 * time.Millisecond)
+	// Only the popup is drawing. Progress must not need a main-window frame.
+	tt.Advance(2 * time.Second)
+	if p := st.Progress.Peek(); p <= 0 || p >= 1 || tt.HasText("Starting…") {
+		t.Fatalf("demo stalled at %.1f%%: %q", p*100, tt.Texts())
+	}
 	shot(t, tt, "quickpaste-sending")
-	st.FinishSend() // the transport's part
+	tt.Advance(4 * time.Second)
+	if st.Phase.Peek() != app.Sent || st.Progress.Peek() != 1 {
+		t.Fatalf("demo did not finish: phase %v progress %v", st.Phase.Peek(), st.Progress.Peek())
+	}
 	tt.Advance(2 * time.Second)
 	if st.Quick.Open.Peek() || st.Quick.Shown.Peek() {
 		t.Fatal("Quick Paste stays open after the send")
@@ -72,11 +86,81 @@ func TestQuickPasteSendsOnClick(t *testing.T) {
 	if st.Target.Peek() != desktop {
 		t.Errorf("target %q after Quick Paste, want the desktop back", st.Target.Peek().PeekName())
 	}
+	if st.Dest.Peek() != app.ToFolder || st.Folder.Peek() != "Home/Pictures" || !st.ClipOnly.Peek() {
+		t.Error("Quick Paste changed the main window's send options")
+	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("signals read once, outside any binding, at %v", u)
 	}
 	if e := tt.StaticEffects(); len(e) > 0 {
 		t.Errorf("static effects at %v", e)
+	}
+}
+
+func TestQuickPasteFailureAfterDismissal(t *testing.T) {
+	st, tt := startQuick(t)
+	st.Add(model.TextItemOf(42, "main window"))
+	tt.SetClipboard("popup")
+	quickPaste(tt, st)
+	tt.Advance(time.Second)
+	click(t, tt, "Send to Seth Laptop")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	if st.Phase.Peek() != app.Sending || st.Quick.Shown.Peek() {
+		t.Fatal("expected the send to continue in the background")
+	}
+	st.SendFailed(st.Target.Peek(), context.Canceled)
+	if st.Quick.Open.Peek() || st.Phase.Peek() != app.Idle {
+		t.Fatal("dismissed popup still owns the stack after a failed send")
+	}
+	if items := st.Items.Peek(); len(items) != 1 || items[0].Text != "main window" {
+		t.Errorf("main window items after failure: %v", items)
+	}
+	if st.Status.Peek() != "Stopped sending" {
+		t.Errorf("lost send failure: %q", st.Status.Peek())
+	}
+}
+
+func TestQuickPasteReopenDuringSend(t *testing.T) {
+	st, tt := startQuick(t)
+	st.Add(model.TextItemOf(42, "main window"))
+	tt.SetClipboard("popup")
+	quickPaste(tt, st)
+	tt.Advance(time.Second)
+	click(t, tt, "Send to Seth Laptop")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	tt.Close()
+
+	// A second shortcut builds a fresh window while the first send still
+	// owns the stack. Its initial offscreen position isn't a dismissal.
+	st.Quick.Ask()
+	reopened := ui.NewTester(QuickPopup(st), QuickPopupW, QuickPopupH)
+	defer reopened.Close()
+	reopened.Advance(time.Second)
+	if !st.Quick.Shown.Peek() || st.Phase.Peek() != app.Sending || !reopened.HasText("Sending to Seth Laptop") {
+		t.Fatalf("reopened popup lost the send: %q", reopened.Texts())
+	}
+	st.FinishSend()
+	reopened.Advance(3 * time.Second)
+	if st.Quick.Open.Peek() || st.Phase.Peek() != app.Idle {
+		t.Fatal("reopened popup did not finish and close")
+	}
+	if items := st.Items.Peek(); len(items) != 1 || items[0].Text != "main window" {
+		t.Errorf("main window items after reopening: %v", items)
+	}
+}
+
+func TestQuickPasteMountKeepsPendingStack(t *testing.T) {
+	st := app.New()
+	st.Quick.Open.Set(true)
+	st.Add(model.TextItemOf(1, "pending"))
+	st.Quick.Ask()
+	tt := ui.NewTester(QuickPopup(st), QuickPopupW, QuickPopupH)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if !st.Quick.Shown.Peek() || !tt.HasText("pending") {
+		t.Fatalf("mount dismissed the pending stack: %q", tt.Texts())
 	}
 }
 
@@ -109,6 +193,33 @@ func TestQuickPasteEscape(t *testing.T) {
 	tt.Advance(time.Second)
 	if st.Quick.Open.Peek() {
 		t.Fatal("Escape didn't close Quick Paste")
+	}
+}
+
+func TestQuickPasteImageSnapshot(t *testing.T) {
+	st, tt := startQuick(t)
+	path := filepath.Join(t.TempDir(), "picture.png")
+	writePNG(t, path)
+	png, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, png))))
+	quickPaste(tt, st)
+	tt.SetClipboard("new copy")
+	tt.Advance(time.Second)
+	items := st.Items.Peek()
+	if len(items) != 1 || items[0].Preview == nil || items[0].Path != "" {
+		t.Fatal("expected one image preview without a temporary file")
+	}
+	if data, err := items[0].ImageBytes(); err != nil || !bytes.Equal(data, png) {
+		t.Error("original pixels changed with the clipboard")
+	}
+	shot(t, tt, "quickpaste-image")
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	if len(st.Items.Peek()) != 0 {
+		t.Error("dismissed image stayed on the stack")
 	}
 }
 
@@ -150,11 +261,29 @@ func TestQuickPasteTitleAndPlainTiles(t *testing.T) {
 	tt.SetClipboard("x")
 	quickPaste(tt, st)
 	tt.Advance(700 * time.Millisecond)
-	if !tt.HasText("Quick Paste") || !tt.HasText("VoidDrop") {
-		t.Errorf("no title: texts %q", tt.Texts())
+	if slices.Contains(tt.Texts(), "Quick Paste") || !tt.HasText("VoidDrop") {
+		t.Errorf("want only VoidDrop in the title: texts %q", tt.Texts())
 	}
-	if tt.HasText("Super+Shift+Z") {
+	if tt.HasText(st.Quick.Keys.Peek().String()) {
 		t.Error("the card shows its shortcut")
+	}
+}
+
+func TestQuickPasteShortcutDefaults(t *testing.T) {
+	st := app.New()
+	want := ui.Super | ui.Shift
+	if runtime.GOOS == "darwin" {
+		want = ui.Ctrl | ui.Shift
+	}
+	if k := st.Quick.Keys.Peek(); k.Key != ui.KeyZ || k.Mods != want {
+		t.Errorf("default shortcut %s, want %s", k, ui.ShortcutText(want, ui.KeyZ))
+	}
+	if p := ui.Untrack(st.QuickPastePrefs); p.Keys != "" {
+		t.Errorf("default saved as custom keys %q", p.Keys)
+	}
+	st.UseQuickPastePrefs(&app.QuickPastePrefs{Keys: "Ctrl+Shift+K"})
+	if k := st.Quick.Keys.Peek(); k.Key != ui.KeyK || k.Mods != ui.Ctrl|ui.Shift {
+		t.Errorf("custom shortcut replaced with %s", k)
 	}
 }
 

@@ -13,6 +13,7 @@
 package clipstage
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -63,14 +64,7 @@ func (s *Stager) NewBatch() (string, error) {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return "", err
 	}
-	dir, err := os.MkdirTemp(s.Dir, time.Now().Format("20060102-150405-"))
-	if err != nil {
-		return "", err
-	}
-	s.mu.Lock()
-	s.batches = append(s.batches, dir)
-	s.mu.Unlock()
-	return dir, nil
+	return os.MkdirTemp(s.Dir, time.Now().Format("20060102-150405-"))
 }
 
 // Offer puts what batch holds on the clipboard, as cut: its files and
@@ -91,7 +85,14 @@ func (s *Stager) Offer(batch string) error {
 	if err != nil {
 		return err
 	}
-	return s.Clip.Write(data)
+	if err := s.Clip.Write(data); err != nil {
+		return err
+	}
+	// A clipboard change during a transfer must not delete its partial files.
+	s.mu.Lock()
+	s.batches = append(s.batches, batch)
+	s.mu.Unlock()
+	return nil
 }
 
 // CutData offers files as the clipboard holds cut ones: their URLs, and
@@ -139,18 +140,28 @@ func fileURL(slashPath string) string {
 // pasted, or replaced by another copy. Call it on every clipboard change
 // (mygo.Clipboard.OnChanged).
 func (s *Stager) ClipboardChanged() {
-	files, _ := s.Clip.ReadFiles()
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	batches := s.batches
+	s.batches = nil
+	s.mu.Unlock()
+	if len(batches) == 0 {
+		return
+	}
+	// Only consider batches already offered when this read started. A busy
+	// clipboard can fail to read even while it still holds the files.
+	files, err := s.Clip.ReadFiles()
+	unreadable := err != nil && !errors.Is(err, transfer.ErrFormat)
 	var kept []string
-	for _, b := range s.batches {
-		if offers(files, b) {
+	for _, b := range batches {
+		if unreadable || offers(files, b) {
 			kept = append(kept, b)
 			continue
 		}
-		s.remove(b)
+		s.Discard(b)
 	}
-	s.batches = kept
+	s.mu.Lock()
+	s.batches = append(kept, s.batches...)
+	s.mu.Unlock()
 }
 
 // offers reports whether one of files is in batch.
@@ -175,12 +186,12 @@ func (s *Stager) Sweep(age time.Duration) {
 		if err != nil || !e.IsDir() || time.Since(info.ModTime()) < age {
 			continue
 		}
-		s.remove(filepath.Join(s.Dir, e.Name()))
+		s.Discard(filepath.Join(s.Dir, e.Name()))
 	}
 }
 
-// remove deletes a batch, and only a folder right inside Dir.
-func (s *Stager) remove(batch string) {
+// Discard deletes a failed or expired batch, and only a folder right inside Dir.
+func (s *Stager) Discard(batch string) {
 	if filepath.Dir(filepath.Clean(batch)) != filepath.Clean(s.Dir) {
 		return
 	}
