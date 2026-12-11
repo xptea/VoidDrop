@@ -2,6 +2,12 @@
 
 Each version's section is what the update window shows.
 
+## 0.3.1
+
+- Fixed: on Windows and macOS, Quick Paste's popup didn't show. It now opens at the bottom of the screen the pointer is on, and pastes at once.
+- If another app already uses the Quick Paste shortcut, Settings → System says so, so you can choose other keys.
+- Quick Paste is also in the tray menu.
+
 ## 0.3.0
 
 - Quick Paste: press Super+Shift+V (Win+Shift+V on Windows, ⌃⌘V on a Mac) in any app. What you copied pops up in a card at the bottom of the screen; click one of your computers and it goes straight onto that computer's clipboard. Click off the card, press Esc or click × to close it.

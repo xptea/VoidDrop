@@ -10,8 +10,9 @@ import (
 	"github.com/xptea/voiddrop/internal/app"
 )
 
-// The paste waits for the popup to have the keyboard (QuickPasteTry):
-// these are when it tries, after the shortcut, the last one forced.
+// The paste waits for the popup to have the keyboard on Linux
+// (QuickPasteTry): these are when it tries, after the shortcut, the last
+// one forced.
 var quickTries = []time.Duration{
 	60 * time.Millisecond, 150 * time.Millisecond, 300 * time.Millisecond,
 	500 * time.Millisecond, 800 * time.Millisecond, 1200 * time.Millisecond,
@@ -22,9 +23,14 @@ const quickLastTry = 1800 * time.Millisecond
 // UseQuickPaste registers the global shortcut that brings up the Quick
 // Paste popup, from any app, with what is on the clipboard pasted in it,
 // and registers it again as settings change it. content is the popup's
-// view (views.QuickPopup).
-func UseQuickPaste(st *app.State, content mygo.Content) {
+// view (views.QuickPopup), and w by h the size of its card's window
+// where the popup is no bigger (Windows and macOS).
+func UseQuickPaste(st *app.State, content mygo.Content, w, h int) {
 	q := &st.Quick
+	// Wayland lets a window read the clipboard only once it has the
+	// keyboard; Windows and macOS let it at any time.
+	q.WaitForFocus = runtime.GOOS == "linux"
+	q.OpenPopup = func() { openQuickPaste(st, content, w, h) }
 	bound := ""
 	q.Rebind = func() {
 		acc := q.Accelerator()
@@ -35,12 +41,15 @@ func UseQuickPaste(st *app.State, content mygo.Content) {
 			mygo.GlobalShortcut.Unregister(bound)
 		}
 		bound = ""
+		q.KeysError.Set("")
 		if acc == "" {
 			return
 		}
 		opts := mygo.GlobalShortcutOptions{Description: "Quick Paste: send what is on the clipboard"}
-		if err := mygo.GlobalShortcut.RegisterWith(acc, opts, func() { openQuickPaste(st, content) }); err != nil {
+		if err := mygo.GlobalShortcut.RegisterWith(acc, opts, q.OpenPopup); err != nil {
+			// Most often another app has these keys: Settings says so.
 			log.Print("quick paste: ", err)
+			q.KeysError.Set("Another app already uses " + q.Keys.Peek().String() + ". Choose other keys.")
 			return
 		}
 		bound = acc
@@ -48,8 +57,9 @@ func UseQuickPaste(st *app.State, content mygo.Content) {
 	q.Rebind()
 }
 
-// openQuickPaste brings the popup up, as the shortcut is pressed.
-func openQuickPaste(st *app.State, content mygo.Content) {
+// openQuickPaste brings the popup up, as the shortcut is pressed or the
+// tray's menu asks.
+func openQuickPaste(st *app.State, content mygo.Content, w, h int) {
 	q := &st.Quick
 	q.Ask()
 	defer tryPasting(q, st)
@@ -64,32 +74,36 @@ func openQuickPaste(st *app.State, content mygo.Content) {
 		})
 		return
 	}
-	// A new window each time, over the screen the pointer is on, as clear
-	// as glass but for the card at its bottom. GNOME lets no app place its
-	// windows on Wayland: it puts a new one on the screen the user is on,
-	// where maximized it fills that screen. The whole window takes the
-	// pointer, so that a click off the card lets it slide away, rather than
-	// another window coming over it.
 	area := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
-	linux := runtime.GOOS == "linux"
-	q.Win = mygo.NewWindow(mygo.WindowOptions{
-		Title:  "Quick Paste",
-		X:      area.X,
-		Y:      area.Y,
-		Width:  area.Width,
-		Height: area.Height,
-		// Elsewhere a panel floats over every app, full-screen ones too,
-		// and leaves the app in front active. On Linux it would not
-		// maximize, and is a window as others on GNOME anyway.
-		Panel:         !linux,
-		Maximized:     linux,
+	opts := mygo.WindowOptions{
+		Title:         "Quick Paste",
 		Frameless:     true,
 		Transparent:   true,
 		DisableShadow: true,
 		SkipTaskbar:   true,
 		AlwaysOnTop:   true,
 		Content:       content,
-	})
+	}
+	if runtime.GOOS == "linux" {
+		// GNOME lets no app place its windows on Wayland, nor keeps one
+		// above the others: a new window goes on the screen the user is
+		// on, where maximized it fills that screen, clear but for the card
+		// at its bottom. The whole window takes the pointer, so that a
+		// click off the card lets it slide away, rather than another
+		// window coming over it.
+		opts.X, opts.Y, opts.Width, opts.Height = area.X, area.Y, area.Width, area.Height
+		opts.Maximized = true
+	} else {
+		// Windows and macOS place it: a panel just big enough for the
+		// card, at the bottom middle of the screen the pointer is on,
+		// floating over every app and out of the taskbar and the Dock.
+		opts.Panel = true
+		opts.DisableResize = true
+		opts.X = area.X + (area.Width-w)/2
+		opts.Y = area.Y + area.Height - h
+		opts.Width, opts.Height = w, h
+	}
+	q.Win = mygo.NewWindow(opts)
 	win := q.Win
 	// Another window taking the focus is a click off the card.
 	win.OnBlur(func() { q.Post(st.DismissQuickPaste) })
@@ -100,6 +114,7 @@ func openQuickPaste(st *app.State, content mygo.Content) {
 	})
 	// The paste, as soon as the popup has the keyboard.
 	win.OnFocus(func() { q.Post(func() { st.QuickPasteTry(false) }) })
+	win.Show()
 	win.Focus()
 	// Started already, if its view has run: else the view starts it.
 	q.Post(func() {

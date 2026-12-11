@@ -363,6 +363,9 @@ func quickPasteSettings(st *app.State) {
 				ui.Text("Shortcut").Style(s.Grow(1), s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 				ui.ShortcutRecorder(q.Keys).Label("Quick Paste shortcut").Style(s.Width(170))
 			})
+			ui.Show(func() bool { return q.KeysError.Get() != "" }, func() {
+				ui.Text(q.KeysError).Style(theme.ErrorText, s.PaddingLeft(28), s.MarginTop(-2))
+			})
 		})
 	})
 }

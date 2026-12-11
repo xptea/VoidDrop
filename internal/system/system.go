@@ -232,6 +232,11 @@ func AddTray(st *app.State) bool {
 		ToolTip:        "VoidDrop",
 		Menu: mygo.NewMenu([]*mygo.MenuItem{
 			{Label: "Open VoidDrop", Click: open},
+			{Label: "Quick Paste", Click: func(*mygo.MenuItem, *mygo.Window) {
+				if st.Quick.OpenPopup != nil {
+					st.Quick.OpenPopup()
+				}
+			}},
 			mygo.Separator(),
 			{Label: "Quit VoidDrop", Role: mygo.RoleQuit},
 		}),

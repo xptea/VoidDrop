@@ -130,7 +130,7 @@ func main() {
 			Hidden: hidden,
 		})
 		// Super+Shift+V, from any app: Quick Paste.
-		system.UseQuickPaste(st, ui.View(views.QuickPopup(st)))
+		system.UseQuickPaste(st, ui.View(views.QuickPopup(st)), views.QuickPopupW, views.QuickPopupH)
 		st.Win.OnClose(func(e *mygo.CloseEvent) {
 			if st.HasTray && !quitting {
 				e.PreventDefault()

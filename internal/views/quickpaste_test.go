@@ -213,3 +213,18 @@ func TestQuickPasteCloseButton(t *testing.T) {
 		t.Error("Quick Paste still open after the card slid away")
 	}
 }
+
+// A shortcut another app has says so in Settings, rather than doing
+// nothing.
+func TestQuickPasteShortcutTaken(t *testing.T) {
+	st, tt := start(t)
+	st.SettingsOpen.Set(true)
+	st.SettingsPage.Set(4)
+	tt.Advance(300 * time.Millisecond)
+	st.Quick.KeysError.Set("Another app already uses Super+Shift+V. Choose other keys.")
+	tt.Advance(100 * time.Millisecond)
+	shot(t, tt, "settings-quick-paste-taken")
+	if !tt.HasText("Another app already uses Super+Shift+V. Choose other keys.") {
+		t.Errorf("Settings doesn't say the shortcut is taken: texts %q", tt.Texts())
+	}
+}

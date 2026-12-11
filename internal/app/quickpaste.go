@@ -24,9 +24,16 @@ type QuickPaste struct {
 	// Settings, on the System page.
 	Enabled *ui.Signal[bool]           // the shortcut opens Quick Paste
 	Keys    *ui.Signal[ui.KeyShortcut] // the shortcut
-	// Rebind registers the shortcut again as the settings change it; nil
-	// in tests.
-	Rebind func()
+	// KeysError says why the shortcut could not be registered, "" if it
+	// was: most often another app has its keys.
+	KeysError *ui.Signal[string]
+	// Rebind registers the shortcut again as the settings change it, and
+	// OpenPopup brings the popup up, as the shortcut does; nil in tests.
+	Rebind, OpenPopup func()
+	// WaitForFocus has the paste wait for the popup to have the keyboard,
+	// as Wayland reads the clipboard only then. Windows and macOS read it
+	// at any time: the paste is at once there.
+	WaitForFocus bool
 
 	// Win is the popup's window, over the screen the user is on, made as
 	// the shortcut is pressed and gone once the card has slid away. nil
@@ -47,6 +54,8 @@ func newQuickPaste() QuickPaste {
 		Shown:   ui.NewSignal(false),
 		Enabled: ui.NewSignal(true),
 		Keys:    ui.NewSignal(keys),
+
+		KeysError: ui.NewSignal(""),
 	}
 }
 
@@ -152,7 +161,7 @@ func (st *State) QuickPasteTry(force bool) {
 	if c == nil || !q.wantPaste || !q.Open.Peek() || st.Phase.Peek() != Idle {
 		return
 	}
-	if !force && q.Win != nil && !q.Win.IsFocused() {
+	if !force && q.WaitForFocus && q.Win != nil && !q.Win.IsFocused() {
 		return
 	}
 	if st.pasteFrom(c) {
