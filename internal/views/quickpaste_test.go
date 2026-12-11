@@ -153,7 +153,7 @@ func TestQuickPasteTitleAndPlainTiles(t *testing.T) {
 	if !tt.HasText("Quick Paste") || !tt.HasText("VoidDrop") {
 		t.Errorf("no title: texts %q", tt.Texts())
 	}
-	if tt.HasText("Super+Shift+V") {
+	if tt.HasText("Super+Shift+Z") {
 		t.Error("the card shows its shortcut")
 	}
 }
@@ -221,10 +221,10 @@ func TestQuickPasteShortcutTaken(t *testing.T) {
 	st.SettingsOpen.Set(true)
 	st.SettingsPage.Set(4)
 	tt.Advance(300 * time.Millisecond)
-	st.Quick.KeysError.Set("Another app already uses Super+Shift+V. Choose other keys.")
+	st.Quick.KeysError.Set("Another app already uses Super+Shift+Z. Choose other keys.")
 	tt.Advance(100 * time.Millisecond)
 	shot(t, tt, "settings-quick-paste-taken")
-	if !tt.HasText("Another app already uses Super+Shift+V. Choose other keys.") {
+	if !tt.HasText("Another app already uses Super+Shift+Z. Choose other keys.") {
 		t.Errorf("Settings doesn't say the shortcut is taken: texts %q", tt.Texts())
 	}
 }

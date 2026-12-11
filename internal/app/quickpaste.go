@@ -11,7 +11,7 @@ import (
 	"github.com/xptea/voiddrop/internal/model"
 )
 
-// Quick Paste is the popup the global shortcut (Super+Shift+V) opens over
+// Quick Paste is the popup the global shortcut (Super+Shift+Z) opens over
 // whatever app is in front: a card that slides up from the bottom of the
 // screen, with the online computers along its top and what was on the
 // clipboard, pasted, under them. Clicking a computer puts it on that
@@ -256,14 +256,14 @@ func (st *State) EndQuickPaste() {
 }
 
 // QuickPasteKeys is the default shortcut that opens Quick Paste, as an
-// accelerator: Super (the Windows key) with Shift and V. On macOS, where
-// Command+Shift+V pastes and matches style in many apps, it is
-// Control+Command+V.
+// accelerator: Super (the Windows key) with Shift and Z. Not V: Windows
+// apps such as PowerToys take Win+Shift+V. On macOS, where Command+Shift+Z
+// is Redo in every app, it is Control+Command+Z.
 func QuickPasteKeys() string {
 	if runtime.GOOS == "darwin" {
-		return "Ctrl+Cmd+V"
+		return "Ctrl+Cmd+Z"
 	}
-	return "Super+Shift+V"
+	return "Super+Shift+Z"
 }
 
 // QuickPasteAccelerator is the default shortcut as KeyShortcut writes it.

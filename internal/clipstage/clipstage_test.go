@@ -1,6 +1,7 @@
 package clipstage
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,5 +85,23 @@ func TestRemoveStaysInsideDir(t *testing.T) {
 	s.remove(filepath.Join(s.Dir, "..", "keep"))
 	if _, err := os.Stat(outside); err != nil {
 		t.Error("remove deleted a folder outside its own")
+	}
+}
+
+// A Windows path's drive goes in the URL's path, never its host, or no
+// file manager finds the file (as "file://C:/…" read as a host named C:).
+func TestFileURLOfWindowsPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"C:/Users/Seth/AppData/Local/voiddrop/clipboard/b/VoidDrop.zip": "file:///C:/Users/Seth/AppData/Local/voiddrop/clipboard/b/VoidDrop.zip",
+		"/home/seth/.cache/voiddrop/clipboard/b/a b.png":                "file:///home/seth/.cache/voiddrop/clipboard/b/a%20b.png",
+	} {
+		got := fileURL(in)
+		if got != want {
+			t.Errorf("fileURL(%q) = %q, want %q", in, got, want)
+		}
+		u, err := url.Parse(got)
+		if err != nil || u.Host != "" {
+			t.Errorf("fileURL(%q) = %q has host %q", in, got, u.Host)
+		}
 	}
 }

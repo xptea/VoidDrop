@@ -102,7 +102,7 @@ func CutData(paths ...string) (transfer.Data, error) {
 		if !filepath.IsAbs(p) {
 			return transfer.Data{}, fmt.Errorf("clipstage: path must be absolute: %q", p)
 		}
-		urls = append(urls, (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String())
+		urls = append(urls, fileURL(filepath.ToSlash(p)))
 	}
 	var items []transfer.Item
 	for i, u := range urls {
@@ -121,6 +121,18 @@ func CutData(paths ...string) (transfer.Data, error) {
 		items = append(items, transfer.NewItem(reps...))
 	}
 	return transfer.New(items...), nil
+}
+
+// fileURL is the file URL of an absolute path written with slashes, as
+// transfer.FileData writes one: a Windows path, "C:/Users/…", takes a
+// slash before its drive, "file:///C:/Users/…". Without it the drive is
+// the URL's host, "file://C:/Users/…", which is no local file: Windows got
+// nothing to paste, and the batch went as the clipboard seemed to drop it.
+func fileURL(slashPath string) string {
+	if !strings.HasPrefix(slashPath, "/") {
+		slashPath = "/" + slashPath
+	}
+	return (&url.URL{Scheme: "file", Path: slashPath}).String()
 }
 
 // ClipboardChanged clears the batches the clipboard no longer offers:

@@ -4,6 +4,8 @@ Each version's section is what the update window shows.
 
 ## 0.3.1
 
+- Quick Paste's shortcut is now Super+Shift+Z (Win+Shift+Z on Windows, ⌃⌘Z on a Mac): PowerToys and other apps take Win+Shift+V. If you set your own keys, they stay.
+- Fixed: on Windows, files sent to the clipboard couldn't be pasted. Windows showed a moment of loading, then nothing.
 - Fixed: on Windows and macOS, Quick Paste's popup didn't show. It now opens at the bottom of the screen the pointer is on, and pastes at once.
 - If another app already uses the Quick Paste shortcut, Settings → System says so, so you can choose other keys.
 - Quick Paste is also in the tray menu.

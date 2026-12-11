@@ -21,7 +21,7 @@ VoidDrop sends files, folders, images and text between your own computers. Pick 
 ## Features
 
 - **Drop, paste or pick.** Drag files and folders in, or press Ctrl+V (⌘V on a Mac) to paste files, an image or text. Click an image to see it big. Hover the stack to fan it out, and scroll to turn through everything you've added.
-- **Quick Paste.** Press Super+Shift+V (Win+Shift+V on Windows, ⌃⌘V on a Mac) in any app: what you copied pops up at the bottom of the screen, and a click on one of your computers puts it on that computer's clipboard. Change the shortcut or turn it off in **Settings → System**.
+- **Quick Paste.** Press Super+Shift+Z (Win+Shift+Z on Windows, ⌃⌘Z on a Mac) in any app: what you copied pops up at the bottom of the screen, and a click on one of your computers puts it on that computer's clipboard. Change the shortcut or turn it off in **Settings → System**.
 - **See it go.** While a send runs, VoidDrop shows about how long is left; hover that for the speed and how much remains. Hover Send to cancel.
 - **Choose where it lands.** Sends go to Downloads unless you pick another folder. You can browse the other computer's real folders, make new ones and rename them. Each device can have its own default save location.
 - **Straight to the clipboard.** Images and text can also go on the other computer's clipboard. With **Clipboard only**, nothing is saved: files and folders are held in a hidden folder and paste as a move, so they never take space twice.
